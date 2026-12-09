@@ -54,3 +54,4 @@ GpsTracker/
 │   └── server.js
 │
 └── README.md
+└── .env
