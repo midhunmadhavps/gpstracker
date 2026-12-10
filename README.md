@@ -55,3 +55,10 @@ GpsTracker/
 │
 └── README.md
 └── .env
+
+
+server setup
+
+react native 
+in GpsTracker\apps\clientside\mobile> run
+npx create-expo-app@latest . --template blank
