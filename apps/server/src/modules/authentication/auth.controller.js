@@ -1,0 +1,79 @@
+const authService = require('./auth.service');
+const { validateLoginPayload } = require('./auth.validation');
+const {
+    setAuthCookies,
+    clearAuthCookies,
+    readRefreshToken,
+} = require('./auth.cookies');
+
+function sendAuthSuccess(res, result, message) {
+    setAuthCookies(res, result);
+
+    return res.status(200).json({
+        message,
+        employee: result.employee,
+    });
+}
+
+async function login(req, res, next) {
+    try {
+        const validation = validateLoginPayload(req.body);
+
+        if (!validation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: validation.errors,
+            });
+        }
+
+        const result = await authService.login(validation.value);
+        return sendAuthSuccess(res, result, 'Login successful.');
+    } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+            });
+        }
+
+        return next(error);
+    }
+}
+
+async function refresh(req, res, next) {
+    try {
+        const result = await authService.refreshTokens(readRefreshToken(req));
+        return sendAuthSuccess(res, result, 'Token refreshed.');
+    } catch (error) {
+        clearAuthCookies(res);
+
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+                code: error.code,
+            });
+        }
+
+        return next(error);
+    }
+}
+
+async function logout(req, res) {
+    clearAuthCookies(res);
+
+    return res.status(200).json({
+        message: 'Logout successful.',
+    });
+}
+
+async function me(req, res) {
+    return res.status(200).json({
+        employee: req.employee,
+    });
+}
+
+module.exports = {
+    login,
+    refresh,
+    logout,
+    me,
+};

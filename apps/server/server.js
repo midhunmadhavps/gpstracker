@@ -17,6 +17,10 @@ const PORT = process.env.PORT || 5001;
 
 async function startServer() {
     try {
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is required.");
+        }
+
         await initializeDatabase();
         app.listen(PORT, () => {
             console.log(`Server running at http://localhost:${PORT}`);

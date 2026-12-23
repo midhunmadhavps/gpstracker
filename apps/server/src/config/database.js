@@ -137,6 +137,8 @@ async function initializeDatabase() {
             await connection.query(statement);
         }
 
+        await connection.query('DROP TABLE IF EXISTS dj_employee_session');
+
         console.log('Database initialized successfully.');
     } finally {
         connection.release();
