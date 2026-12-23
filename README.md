@@ -81,3 +81,23 @@ The same commands can be run from their package folders:
 - `apps/clientside/web`: `npm run web`
 
 run seed :- npm run seed
+
+
+database_schema.js creates the tables. seed.js fills those tables with starter data.
+
+database_schema.js
+
+Defines table structure: columns, keys, indexes
+Runs automatically when the server starts, through database.js
+Uses CREATE TABLE IF NOT EXISTS
+Does not insert employees, groups, or clients
+seed.js
+
+Inserts sample rows after the tables exist
+Runs only when you execute npm run seed
+Currently adds:
+admin employee from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD
+Admin, Manager, and Employee groups
+3 sample clients
+Calls initializeDatabase() first, so missing tables are created before insert
+If you add a new table, put the CREATE TABLE in database_schema.js. If that table also needs default rows, add the INSERT statements in seed.js.
