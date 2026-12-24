@@ -33,10 +33,12 @@ async function seedDatabase() {
         const passwordHash = await bcrypt.hash(adminPassword, 12);
 
         await pool.execute(
-            `INSERT INTO dj_employee (email, password_hash)
-             VALUES (?, ?)
-             ON DUPLICATE KEY UPDATE email = VALUES(email)`,
-            [adminEmail, passwordHash]
+            `INSERT INTO dj_employee (name, email, password_hash)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                email = VALUES(email)`,
+            ['Admin', adminEmail, passwordHash]
         );
 
         // 2. Seed employee groups

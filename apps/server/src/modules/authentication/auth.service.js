@@ -35,6 +35,7 @@ function getRefreshExpiryDate(rememberMe) {
 function toPublicEmployee(employee) {
     return {
         employeeId: Number(employee.employee_id || employee.employeeId),
+        name: employee.name || null,
         email: employee.email,
     };
 }

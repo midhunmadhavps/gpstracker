@@ -53,6 +53,17 @@ async function initializeDatabase() {
             await connection.query(statement);
         }
 
+        const [employeeColumns] = await connection.query(
+            'SHOW COLUMNS FROM dj_employee'
+        );
+        const employeeColumnNames = employeeColumns.map((column) => column.Field);
+
+        if (!employeeColumnNames.includes('name')) {
+            await connection.query(
+                'ALTER TABLE dj_employee ADD COLUMN name VARCHAR(150) NULL AFTER employee_id'
+            );
+        }
+
         await connection.query('DROP TABLE IF EXISTS dj_employee_session');
 
         console.log('Database initialized successfully.');
