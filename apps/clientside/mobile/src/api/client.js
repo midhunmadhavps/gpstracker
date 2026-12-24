@@ -4,8 +4,8 @@ const API_BASE_URL =
 	Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
 
 const cookieJar = {
-	access_token: null,
-	refresh_token: null,
+	mobile_access_token: null,
+	mobile_refresh_token: null,
 };
 
 function readSetCookieHeaders(response) {
@@ -29,7 +29,7 @@ function storeCookies(response) {
 		const name = pair.slice(0, separatorIndex).trim();
 		const value = pair.slice(separatorIndex + 1).trim();
 
-		if (name === 'access_token' || name === 'refresh_token') {
+		if (name === 'mobile_access_token' || name === 'mobile_refresh_token') {
 			cookieJar[name] = value || null;
 		}
 	}
@@ -44,6 +44,7 @@ function buildCookieHeader() {
 
 async function request(path, options = {}) {
 	const headers = {
+		'X-Client-App': 'mobile',
 		...(options.body ? { 'Content-Type': 'application/json' } : {}),
 		...(options.headers || {}),
 	};
@@ -73,8 +74,8 @@ async function request(path, options = {}) {
 }
 
 export function clearStoredCookies() {
-	cookieJar.access_token = null;
-	cookieJar.refresh_token = null;
+	cookieJar.mobile_access_token = null;
+	cookieJar.mobile_refresh_token = null;
 }
 
 export default {

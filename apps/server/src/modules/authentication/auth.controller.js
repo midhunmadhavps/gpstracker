@@ -6,8 +6,8 @@ const {
     readRefreshToken,
 } = require('./auth.cookies');
 
-function sendAuthSuccess(res, result, message) {
-    setAuthCookies(res, result);
+function sendAuthSuccess(req, res, result, message) {
+    setAuthCookies(req, res, result);
 
     return res.status(200).json({
         message,
@@ -27,7 +27,7 @@ async function login(req, res, next) {
         }
 
         const result = await authService.login(validation.value);
-        return sendAuthSuccess(res, result, 'Login successful.');
+        return sendAuthSuccess(req, res, result, 'Login successful.');
     } catch (error) {
         if (error.statusCode) {
             return res.status(error.statusCode).json({
@@ -42,9 +42,9 @@ async function login(req, res, next) {
 async function refresh(req, res, next) {
     try {
         const result = await authService.refreshTokens(readRefreshToken(req));
-        return sendAuthSuccess(res, result, 'Token refreshed.');
+        return sendAuthSuccess(req, res, result, 'Token refreshed.');
     } catch (error) {
-        clearAuthCookies(res);
+        clearAuthCookies(req, res);
 
         if (error.statusCode) {
             return res.status(error.statusCode).json({
@@ -58,7 +58,7 @@ async function refresh(req, res, next) {
 }
 
 async function logout(req, res) {
-    clearAuthCookies(res);
+    clearAuthCookies(req, res);
 
     return res.status(200).json({
         message: 'Logout successful.',

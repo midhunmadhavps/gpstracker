@@ -1,5 +1,16 @@
-const ACCESS_COOKIE = 'access_token';
-const REFRESH_COOKIE = 'refresh_token';
+const CLIENT_COOKIES = {
+    web: {
+        access: 'web_access_token',
+        refresh: 'web_refresh_token',
+    },
+    mobile: {
+        access: 'mobile_access_token',
+        refresh: 'mobile_refresh_token',
+    },
+};
+
+const LEGACY_ACCESS_COOKIE = 'access_token';
+const LEGACY_REFRESH_COOKIE = 'refresh_token';
 
 function isProduction() {
     return process.env.NODE_ENV === 'production';
@@ -13,10 +24,14 @@ function baseCookieOptions() {
     };
 }
 
+function getClientCookies(req) {
+    return CLIENT_COOKIES[req.clientApp] || null;
+}
+
 function readCookieHeader(req, name) {
     const cookieHeader = req.headers.cookie;
 
-    if (!cookieHeader) {
+    if (!cookieHeader || !name) {
         return null;
     }
 
@@ -33,45 +48,74 @@ function readCookieHeader(req, name) {
     return null;
 }
 
-function setAuthCookies(res, { accessToken, refreshToken, refreshExpiresAt }) {
+function clearLegacyCookies(res) {
+    res.clearCookie(LEGACY_ACCESS_COOKIE, {
+        ...baseCookieOptions(),
+        path: '/',
+    });
+
+    res.clearCookie(LEGACY_REFRESH_COOKIE, {
+        ...baseCookieOptions(),
+        path: '/api/auth',
+    });
+}
+
+function setAuthCookies(req, res, { accessToken, refreshToken, refreshExpiresAt }) {
+    const cookies = getClientCookies(req);
+
+    if (!cookies) {
+        return;
+    }
+
     const refreshMaxAge = Math.max(new Date(refreshExpiresAt).getTime() - Date.now(), 0);
 
-    res.cookie(ACCESS_COOKIE, accessToken, {
+    clearLegacyCookies(res);
+
+    res.cookie(cookies.access, accessToken, {
         ...baseCookieOptions(),
         path: '/',
         maxAge: refreshMaxAge,
     });
 
-    res.cookie(REFRESH_COOKIE, refreshToken, {
+    res.cookie(cookies.refresh, refreshToken, {
         ...baseCookieOptions(),
         path: '/api/auth',
         maxAge: refreshMaxAge,
     });
 }
 
-function clearAuthCookies(res) {
-    res.clearCookie(ACCESS_COOKIE, {
+function clearAuthCookies(req, res) {
+    const cookies = getClientCookies(req);
+
+    clearLegacyCookies(res);
+
+    if (!cookies) {
+        return;
+    }
+
+    res.clearCookie(cookies.access, {
         ...baseCookieOptions(),
         path: '/',
     });
 
-    res.clearCookie(REFRESH_COOKIE, {
+    res.clearCookie(cookies.refresh, {
         ...baseCookieOptions(),
         path: '/api/auth',
     });
 }
 
 function readAccessToken(req) {
-    return readCookieHeader(req, ACCESS_COOKIE);
+    const cookies = getClientCookies(req);
+    return cookies ? readCookieHeader(req, cookies.access) : null;
 }
 
 function readRefreshToken(req) {
-    return readCookieHeader(req, REFRESH_COOKIE);
+    const cookies = getClientCookies(req);
+    return cookies ? readCookieHeader(req, cookies.refresh) : null;
 }
 
 module.exports = {
-    ACCESS_COOKIE,
-    REFRESH_COOKIE,
+    CLIENT_COOKIES,
     setAuthCookies,
     clearAuthCookies,
     readAccessToken,

@@ -12,11 +12,20 @@ export async function getCurrentEmployee() {
 	try {
 		return await api.get('/api/auth/me');
 	} catch (error) {
-		if (error.status === 401) {
-			return null;
+		if (error.status !== 401) {
+			throw error;
 		}
 
-		throw error;
+		try {
+			await api.post('/api/auth/refresh');
+			return await api.get('/api/auth/me');
+		} catch (refreshError) {
+			if (refreshError.status === 401) {
+				return null;
+			}
+
+			throw refreshError;
+		}
 	}
 }
 

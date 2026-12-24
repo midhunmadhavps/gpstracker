@@ -1,52 +1,15 @@
-import { useEffect, useState } from 'react';
 import {
 	KeyboardAvoidingView,
 	Platform,
-	Pressable,
 	SafeAreaView,
 	ScrollView,
 	StyleSheet,
 	Text,
 	View,
 } from 'react-native';
-import { getCurrentEmployee, logoutUser } from '../api/auth.api';
 import LoginForm from '../components/LoginForm';
 
-export default function LoginScreen() {
-	const [employee, setEmployee] = useState(null);
-	const [message, setMessage] = useState('');
-	const [isSubmitting, setIsSubmitting] = useState(false);
-
-	useEffect(() => {
-		let isMounted = true;
-
-		getCurrentEmployee()
-			.then((data) => {
-				if (isMounted && data?.employee) {
-					setEmployee(data.employee);
-				}
-			})
-			.catch(() => {});
-
-		return () => {
-			isMounted = false;
-		};
-	}, []);
-
-	const handleLogout = async () => {
-		setIsSubmitting(true);
-		setMessage('');
-
-		try {
-			await logoutUser();
-			setEmployee(null);
-		} catch (error) {
-			setMessage(error.message || 'Unable to sign out. Try again.');
-		} finally {
-			setIsSubmitting(false);
-		}
-	};
-
+export default function LoginScreen({ onSignedIn }) {
 	return (
 		<SafeAreaView style={styles.safeArea}>
 			<KeyboardAvoidingView
@@ -71,43 +34,15 @@ export default function LoginScreen() {
 								</View>
 								<Text style={styles.brandName}>DJ SOLUTIONS</Text>
 							</View>
-							<Text style={styles.heroTitle}>
-								{employee ? 'You are signed in' : 'Sign in to continue'}
-							</Text>
+							<Text style={styles.heroTitle}>Sign in to continue</Text>
 						</View>
 
 						<View style={styles.body}>
-							{employee ? (
-								<View style={styles.heading}>
-									<Text style={styles.title}>Welcome back</Text>
-									<Text style={styles.subtitle}>
-										{employee.name ? `${employee.name} · ` : ''}
-										{employee.email}
-									</Text>
-									{message ? <Text style={styles.message}>{message}</Text> : null}
-									<Pressable
-										accessibilityRole="button"
-										disabled={isSubmitting}
-										style={({ pressed }) => [
-											styles.logoutButton,
-											pressed && styles.pressed,
-										]}
-										onPress={handleLogout}
-									>
-										<Text style={styles.logoutText}>
-											{isSubmitting ? 'Signing out...' : 'Sign out'}
-										</Text>
-									</Pressable>
-								</View>
-							) : (
-								<>
-									<View style={styles.heading}>
-										<Text style={styles.title}>Welcome back</Text>
-										<Text style={styles.subtitle}>Sign in to your admin account</Text>
-									</View>
-									<LoginForm onSuccess={setEmployee} />
-								</>
-							)}
+							<View style={styles.heading}>
+								<Text style={styles.title}>Welcome back</Text>
+								<Text style={styles.subtitle}>Sign in to your admin account</Text>
+							</View>
+							<LoginForm onSuccess={onSignedIn} />
 						</View>
 					</View>
 				</ScrollView>

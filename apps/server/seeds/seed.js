@@ -31,6 +31,7 @@ async function seedDatabase() {
         }
 
         const passwordHash = await bcrypt.hash(adminPassword, 12);
+        const itPasswordHash = await bcrypt.hash('Admin@123', 12);
 
         // 1. Seed employee groups
         const groups = [
@@ -77,7 +78,17 @@ async function seedDatabase() {
                 name = VALUES(name),
                 category_id = VALUES(category_id),
                 password_hash = VALUES(password_hash)`,
-            ['Midhun', 'midhun@gmail.com', itGroupId, passwordHash]
+            ['Midhun', 'midhun@gmail.com', itGroupId, itPasswordHash]
+        );
+
+        await pool.execute(
+            `INSERT INTO dj_employee (name, email, category_id, password_hash)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                category_id = VALUES(category_id),
+                password_hash = VALUES(password_hash)`,
+            ['Vinay', 'vinay@gmail.com', itGroupId, itPasswordHash]
         );
 
         // 3. Seed clients

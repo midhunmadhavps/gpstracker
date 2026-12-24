@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { getCurrentEmployee, login, logout } from '../../api/auth.js';
+import { useState } from 'react';
+import { login } from '../../api/auth.js';
 import './LoginScreen.css';
 
 function PeopleIcon() {
@@ -16,29 +16,12 @@ function PeopleIcon() {
 	);
 }
 
-export default function LoginScreen() {
+export default function LoginScreen({ onSignedIn }) {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
 	const [rememberMe, setRememberMe] = useState(false);
 	const [message, setMessage] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [employee, setEmployee] = useState(null);
-
-	useEffect(() => {
-		let isMounted = true;
-
-		getCurrentEmployee()
-			.then((data) => {
-				if (isMounted && data?.employee) {
-					setEmployee(data.employee);
-				}
-			})
-			.catch(() => {});
-
-		return () => {
-			isMounted = false;
-		};
-	}, []);
 
 	async function handleSubmit(event) {
 		event.preventDefault();
@@ -62,24 +45,10 @@ export default function LoginScreen() {
 				password,
 				rememberMe,
 			});
-			setEmployee(data.employee);
 			setPassword('');
+			onSignedIn?.(data.employee);
 		} catch (error) {
 			setMessage(error.message || 'Unable to sign in. Try again.');
-		} finally {
-			setIsSubmitting(false);
-		}
-	}
-
-	async function handleLogout() {
-		setIsSubmitting(true);
-		setMessage('');
-
-		try {
-			await logout();
-			setEmployee(null);
-		} catch (error) {
-			setMessage(error.message || 'Unable to sign out. Try again.');
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -107,25 +76,7 @@ export default function LoginScreen() {
 
 			<section aria-labelledby="login-title" className="form-panel">
 				<div className="login-card">
-					{employee ? (
-						<>
-							<h2 id="login-title">You are signed in</h2>
-							<p className="login-intro">
-								{employee.name ? `${employee.name} · ` : ''}
-								{employee.email}
-							</p>
-							{message && <p aria-live="polite" className="form-message">{message}</p>}
-							<button
-								className="submit-button"
-								type="button"
-								disabled={isSubmitting}
-								onClick={handleLogout}
-							>
-								{isSubmitting ? 'Signing out...' : 'Sign out'}
-							</button>
-						</>
-					) : (
-						<>
+					<>
 							<h2 id="login-title">Welcome back</h2>
 							<p className="login-intro">Sign in to your admin account</p>
 
@@ -185,10 +136,9 @@ export default function LoginScreen() {
 
 								<button className="submit-button" type="submit" disabled={isSubmitting}>
 									{isSubmitting ? 'Signing in...' : 'Sign in'}
-								</button>
-							</form>
-						</>
-					)}
+						</button>
+					</form>
+					</>
 				</div>
 			</section>
 		</main>

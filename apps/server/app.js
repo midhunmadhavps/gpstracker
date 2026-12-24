@@ -7,6 +7,7 @@ const app = express();
 app.use(cors({
     origin: true,
     credentials: true,
+    allowedHeaders: ['Content-Type', 'X-Client-App'],
 }));
 app.use(express.json());
 

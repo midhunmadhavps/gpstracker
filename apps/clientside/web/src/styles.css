@@ -28,6 +28,15 @@ input {
 	font: inherit;
 }
 
+.session-loading {
+	display: grid;
+	min-height: 100vh;
+	place-items: center;
+	background: #1d4ed8;
+	color: #ffffff;
+	font-size: 16px;
+}
+
 button {
 	cursor: pointer;
 }
