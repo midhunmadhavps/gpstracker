@@ -64,6 +64,72 @@ async function initializeDatabase() {
             );
         }
 
+        if (
+            employeeColumnNames.includes('employee_type') &&
+            !employeeColumnNames.includes('category_id')
+        ) {
+            const [oldConstraints] = await connection.query(
+                `SELECT CONSTRAINT_NAME
+                 FROM information_schema.TABLE_CONSTRAINTS
+                 WHERE TABLE_SCHEMA = ?
+                   AND TABLE_NAME = 'dj_employee'
+                   AND CONSTRAINT_NAME = 'fk_dj_employee_type'`,
+                [process.env.MYSQL_DATABASE]
+            );
+
+            if (oldConstraints.length) {
+                await connection.query(
+                    'ALTER TABLE dj_employee DROP FOREIGN KEY fk_dj_employee_type'
+                );
+            }
+
+            await connection.query(
+                'ALTER TABLE dj_employee CHANGE COLUMN employee_type category_id BIGINT UNSIGNED NULL'
+            );
+        }
+
+        const [updatedEmployeeColumns] = await connection.query(
+            'SHOW COLUMNS FROM dj_employee'
+        );
+        const updatedEmployeeColumnNames = updatedEmployeeColumns.map(
+            (column) => column.Field
+        );
+
+        if (!updatedEmployeeColumnNames.includes('category_id')) {
+            await connection.query(
+                'ALTER TABLE dj_employee ADD COLUMN category_id BIGINT UNSIGNED NULL AFTER email'
+            );
+        }
+
+        const [categoryIndexes] = await connection.query(
+            `SHOW INDEX FROM dj_employee WHERE Key_name = 'idx_dj_employee_category'`
+        );
+
+        if (!categoryIndexes.length) {
+            await connection.query(
+                'ALTER TABLE dj_employee ADD KEY idx_dj_employee_category (category_id)'
+            );
+        }
+
+        const [employeeConstraints] = await connection.query(
+            `SELECT CONSTRAINT_NAME
+             FROM information_schema.TABLE_CONSTRAINTS
+             WHERE TABLE_SCHEMA = ?
+               AND TABLE_NAME = 'dj_employee'
+               AND CONSTRAINT_NAME = 'fk_dj_employee_category'`,
+            [process.env.MYSQL_DATABASE]
+        );
+
+        if (!employeeConstraints.length) {
+            await connection.query(
+                `ALTER TABLE dj_employee
+                 ADD CONSTRAINT fk_dj_employee_category
+                 FOREIGN KEY (category_id)
+                 REFERENCES dj_employee_group (id)
+                 ON DELETE SET NULL`
+            );
+        }
+
         await connection.query('DROP TABLE IF EXISTS dj_employee_session');
 
         console.log('Database initialized successfully.');

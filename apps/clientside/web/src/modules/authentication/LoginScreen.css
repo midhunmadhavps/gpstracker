@@ -211,6 +211,11 @@
 	transform: translateY(1px);
 }
 
+.submit-button:disabled {
+	cursor: wait;
+	opacity: 0.75;
+}
+
 @media (max-width: 760px) {
 	.login-layout {
 		flex-direction: column;

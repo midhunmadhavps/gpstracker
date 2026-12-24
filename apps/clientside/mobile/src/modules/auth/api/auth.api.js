@@ -1,10 +1,29 @@
-import api from "../../../api/client";
+import api, { clearStoredCookies } from '../../../api/client';
 
-export const loginUser = async (email, password) => {
-  const response = await api.post("/auth/login", {
-    email,
-    password,
-  });
+export async function loginUser(email, password, rememberMe = false) {
+	return api.post('/api/auth/login', {
+		email,
+		password,
+		rememberMe,
+	});
+}
 
-  return response.data;
-};
+export async function getCurrentEmployee() {
+	try {
+		return await api.get('/api/auth/me');
+	} catch (error) {
+		if (error.status === 401) {
+			return null;
+		}
+
+		throw error;
+	}
+}
+
+export async function logoutUser() {
+	try {
+		return await api.post('/api/auth/logout');
+	} finally {
+		clearStoredCookies();
+	}
+}

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { loginUser } from '../api/auth.api';
 import AuthInput from './AuthInput';
 
-export default function LoginForm() {
+export default function LoginForm({ onSuccess }) {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
 	const [rememberMe, setRememberMe] = useState(false);
 	const [message, setMessage] = useState('');
+	const [isSubmitting, setIsSubmitting] = useState(false);
 
-	const handleSubmit = () => {
+	const handleSubmit = async () => {
 		if (!email.trim() || !password) {
 			setMessage('Enter your email and password to continue.');
 			return;
@@ -19,7 +21,18 @@ export default function LoginForm() {
 			return;
 		}
 
-		setMessage('The sign-in service is not connected yet.');
+		setIsSubmitting(true);
+		setMessage('');
+
+		try {
+			const data = await loginUser(email.trim(), password, rememberMe);
+			setPassword('');
+			onSuccess?.(data.employee);
+		} catch (error) {
+			setMessage(error.message || 'Unable to sign in. Try again.');
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 
 	return (
@@ -69,10 +82,15 @@ export default function LoginForm() {
 			{message ? <Text style={styles.message}>{message}</Text> : null}
 			<Pressable
 				accessibilityRole="button"
-				style={({ pressed }) => [styles.submitButton, pressed && styles.pressed]}
+				disabled={isSubmitting}
+				style={({ pressed }) => [
+					styles.submitButton,
+					pressed && styles.pressed,
+					isSubmitting && styles.disabled,
+				]}
 				onPress={handleSubmit}
 			>
-				<Text style={styles.submitText}>Sign in</Text>
+				<Text style={styles.submitText}>{isSubmitting ? 'Signing in...' : 'Sign in'}</Text>
 			</Pressable>
 		</View>
 	);
@@ -140,6 +158,9 @@ const styles = StyleSheet.create({
 	},
 	pressed: {
 		opacity: 0.86,
+	},
+	disabled: {
+		opacity: 0.75,
 	},
 	submitText: {
 		color: '#FFFFFF',

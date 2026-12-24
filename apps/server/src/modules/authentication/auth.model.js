@@ -2,9 +2,17 @@ const { pool } = require('../../config/database');
 
 async function findEmployeeByEmail(email) {
     const [rows] = await pool.execute(
-        `SELECT employee_id, name, email, password_hash
-         FROM dj_employee
-         WHERE email = ?
+        `SELECT
+            e.employee_id,
+            e.name,
+            e.email,
+            e.category_id,
+            e.password_hash,
+            g.group_name
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g
+            ON g.id = e.category_id
+         WHERE e.email = ?
          LIMIT 1`,
         [email]
     );
@@ -14,9 +22,18 @@ async function findEmployeeByEmail(email) {
 
 async function findEmployeeById(employeeId) {
     const [rows] = await pool.execute(
-        `SELECT employee_id, name, email, created_at, updated_at
-         FROM dj_employee
-         WHERE employee_id = ?
+        `SELECT
+            e.employee_id,
+            e.name,
+            e.email,
+            e.category_id,
+            g.group_name,
+            e.created_at,
+            e.updated_at
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g
+            ON g.id = e.category_id
+         WHERE e.employee_id = ?
          LIMIT 1`,
         [employeeId]
     );

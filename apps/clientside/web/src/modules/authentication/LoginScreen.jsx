@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getCurrentEmployee, login, logout } from '../../api/auth.js';
 import './LoginScreen.css';
 
 function PeopleIcon() {
@@ -20,8 +21,26 @@ export default function LoginScreen() {
 	const [password, setPassword] = useState('');
 	const [rememberMe, setRememberMe] = useState(false);
 	const [message, setMessage] = useState('');
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [employee, setEmployee] = useState(null);
 
-	function handleSubmit(event) {
+	useEffect(() => {
+		let isMounted = true;
+
+		getCurrentEmployee()
+			.then((data) => {
+				if (isMounted && data?.employee) {
+					setEmployee(data.employee);
+				}
+			})
+			.catch(() => {});
+
+		return () => {
+			isMounted = false;
+		};
+	}, []);
+
+	async function handleSubmit(event) {
 		event.preventDefault();
 
 		if (!email.trim() || !password) {
@@ -34,7 +53,36 @@ export default function LoginScreen() {
 			return;
 		}
 
-		setMessage('Sign-in is not connected to an account service yet.');
+		setIsSubmitting(true);
+		setMessage('');
+
+		try {
+			const data = await login({
+				email: email.trim(),
+				password,
+				rememberMe,
+			});
+			setEmployee(data.employee);
+			setPassword('');
+		} catch (error) {
+			setMessage(error.message || 'Unable to sign in. Try again.');
+		} finally {
+			setIsSubmitting(false);
+		}
+	}
+
+	async function handleLogout() {
+		setIsSubmitting(true);
+		setMessage('');
+
+		try {
+			await logout();
+			setEmployee(null);
+		} catch (error) {
+			setMessage(error.message || 'Unable to sign out. Try again.');
+		} finally {
+			setIsSubmitting(false);
+		}
 	}
 
 	return (
@@ -59,67 +107,88 @@ export default function LoginScreen() {
 
 			<section aria-labelledby="login-title" className="form-panel">
 				<div className="login-card">
-					<h2 id="login-title">Welcome back</h2>
-					<p className="login-intro">Sign in to your admin account</p>
-
-					<form noValidate onSubmit={handleSubmit}>
-						<div className="field-group">
-							<label htmlFor="login-email">Email</label>
-							<input
-								autoComplete="username"
-								id="login-email"
-								name="email"
-								placeholder="name@company.com"
-								type="email"
-								value={email}
-								onChange={(event) => {
-									setEmail(event.target.value);
-									setMessage('');
-								}}
-							/>
-						</div>
-
-						<div className="field-group">
-							<label htmlFor="login-password">Password</label>
-							<input
-								autoComplete="current-password"
-								id="login-password"
-								name="password"
-								placeholder="Enter your password"
-								type="password"
-								value={password}
-								onChange={(event) => {
-									setPassword(event.target.value);
-									setMessage('');
-								}}
-							/>
-						</div>
-
-						<div className="form-options">
-							<label className="remember-option" htmlFor="remember-me">
-								<input
-									checked={rememberMe}
-									id="remember-me"
-									type="checkbox"
-									onChange={(event) => setRememberMe(event.target.checked)}
-								/>
-								<span>Remember me</span>
-							</label>
+					{employee ? (
+						<>
+							<h2 id="login-title">You are signed in</h2>
+							<p className="login-intro">
+								{employee.name ? `${employee.name} · ` : ''}
+								{employee.email}
+							</p>
+							{message && <p aria-live="polite" className="form-message">{message}</p>}
 							<button
-								className="forgot-link"
+								className="submit-button"
 								type="button"
-								onClick={() => setMessage('Password recovery will be available soon.')}
+								disabled={isSubmitting}
+								onClick={handleLogout}
 							>
-								Forgot password?
+								{isSubmitting ? 'Signing out...' : 'Sign out'}
 							</button>
-						</div>
+						</>
+					) : (
+						<>
+							<h2 id="login-title">Welcome back</h2>
+							<p className="login-intro">Sign in to your admin account</p>
 
-						{message && <p aria-live="polite" className="form-message">{message}</p>}
+							<form noValidate onSubmit={handleSubmit}>
+								<div className="field-group">
+									<label htmlFor="login-email">Email</label>
+									<input
+										autoComplete="username"
+										id="login-email"
+										name="email"
+										placeholder="name@company.com"
+										type="email"
+										value={email}
+										onChange={(event) => {
+											setEmail(event.target.value);
+											setMessage('');
+										}}
+									/>
+								</div>
 
-						<button className="submit-button" type="submit">
-							Sign in
-						</button>
-					</form>
+								<div className="field-group">
+									<label htmlFor="login-password">Password</label>
+									<input
+										autoComplete="current-password"
+										id="login-password"
+										name="password"
+										placeholder="Enter your password"
+										type="password"
+										value={password}
+										onChange={(event) => {
+											setPassword(event.target.value);
+											setMessage('');
+										}}
+									/>
+								</div>
+
+								<div className="form-options">
+									<label className="remember-option" htmlFor="remember-me">
+										<input
+											checked={rememberMe}
+											id="remember-me"
+											type="checkbox"
+											onChange={(event) => setRememberMe(event.target.checked)}
+										/>
+										<span>Remember me</span>
+									</label>
+									<button
+										className="forgot-link"
+										type="button"
+										onClick={() => setMessage('Password recovery will be available soon.')}
+									>
+										Forgot password?
+									</button>
+								</div>
+
+								{message && <p aria-live="polite" className="form-message">{message}</p>}
+
+								<button className="submit-button" type="submit" disabled={isSubmitting}>
+									{isSubmitting ? 'Signing in...' : 'Sign in'}
+								</button>
+							</form>
+						</>
+					)}
 				</div>
 			</section>
 		</main>

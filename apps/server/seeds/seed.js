@@ -32,32 +32,53 @@ async function seedDatabase() {
 
         const passwordHash = await bcrypt.hash(adminPassword, 12);
 
-        await pool.execute(
-            `INSERT INTO dj_employee (name, email, password_hash)
-             VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-                name = VALUES(name),
-                email = VALUES(email)`,
-            ['Admin', adminEmail, passwordHash]
-        );
-
-        // 2. Seed employee groups
+        // 1. Seed employee groups
         const groups = [
-            ['Admin', 'Administrator group'],
-            ['Manager', 'Manager group'],
-            ['Employee', 'General employee group'],
+            [1, 'Admin', 'Administrator group'],
+            [2, 'Manager', 'Manager group'],
+            [3, 'Employee', 'General employee group'],
+            [4, 'IT wing', 'IT wing category'],
+            [5, 'HR', 'HR group'],
+            [6, 'Accountant', 'Accountant group'],
+            [7, 'Sales', 'Sales group'],
+            [8, 'Support', 'Support group'],
         ];
 
-        for (const [groupName, description] of groups) {
+        for (const [id, groupName, description] of groups) {
             await pool.execute(
                 `INSERT INTO dj_employee_group
-                    (group_name, description)
-                 VALUES (?, ?)
+                    (id, group_name, description)
+                 VALUES (?, ?, ?)
                  ON DUPLICATE KEY UPDATE
+                    group_name = VALUES(group_name),
                     description = VALUES(description)`,
-                [groupName, description]
+                [id, groupName, description]
             );
         }
+
+        const adminGroupId = 1;
+        const itGroupId = 4;
+
+        // 2. Seed employees
+        await pool.execute(
+            `INSERT INTO dj_employee (name, email, category_id, password_hash)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                email = VALUES(email),
+                category_id = VALUES(category_id)`,
+            ['Admin', adminEmail, adminGroupId, passwordHash]
+        );
+
+        await pool.execute(
+            `INSERT INTO dj_employee (name, email, category_id, password_hash)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                name = VALUES(name),
+                category_id = VALUES(category_id),
+                password_hash = VALUES(password_hash)`,
+            ['Midhun', 'midhun@gmail.com', itGroupId, passwordHash]
+        );
 
         // 3. Seed clients
         const clients = [
