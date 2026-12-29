@@ -1,7 +1,6 @@
-import { Platform } from 'react-native';
+import { SERVER_URL } from './config';
 
-const API_BASE_URL =
-	Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
+const API_BASE_URL = SERVER_URL;
 
 const cookieJar = {
 	mobile_access_token: null,
@@ -42,7 +41,7 @@ function buildCookieHeader() {
 		.join('; ');
 }
 
-async function request(path, options = {}) {
+async function request(path, options = {}, allowRefresh = true) {
 	const headers = {
 		'X-Client-App': 'mobile',
 		...(options.body ? { 'Content-Type': 'application/json' } : {}),
@@ -63,6 +62,17 @@ async function request(path, options = {}) {
 	storeCookies(response);
 
 	const data = await response.json().catch(() => ({}));
+
+	if (response.status === 401 && allowRefresh && !path.startsWith('/api/auth/')) {
+		try {
+			await request('/api/auth/refresh', { method: 'POST' }, false);
+			return request(path, options, false);
+		} catch {
+			const error = new Error(data.message || 'Request failed.');
+			error.status = 401;
+			throw error;
+		}
+	}
 
 	if (!response.ok) {
 		const error = new Error(data.message || 'Request failed.');

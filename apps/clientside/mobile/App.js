@@ -1,14 +1,20 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { getCurrentEmployee } from './src/modules/auth/api/auth.api';
+import { getCurrentEmployee, logoutUser } from './src/modules/auth/api/auth.api';
 import LoginScreen from './src/modules/auth/screens/LoginScreen';
 import WelcomeScreen from './src/modules/auth/screens/WelcomeScreen';
-import HomeScreen from './src/modules/home/screens/HomeScreen';
+import BottomNav from './src/modules/clients/components/BottomNav';
+import ClientDetailsScreen from './src/modules/clients/screens/clientDetails';
+import ClientsScreen from './src/modules/clients/screens/clients';
+import DashboardScreen from './src/modules/clients/screens/dashboard';
+import ProfileScreen from './src/modules/clients/screens/profile';
 
 export default function App() {
 	const [screen, setScreen] = useState('loading');
 	const [employee, setEmployee] = useState(null);
+	const [tab, setTab] = useState('dashboard');
+	const [selectedClientId, setSelectedClientId] = useState(null);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -21,7 +27,8 @@ export default function App() {
 
 				if (data?.employee) {
 					setEmployee(data.employee);
-					setScreen('home');
+					setTab('dashboard');
+					setScreen('app');
 					return;
 				}
 
@@ -38,9 +45,31 @@ export default function App() {
 		};
 	}, []);
 
+	const openDashboard = (signedInEmployee) => {
+		setEmployee(signedInEmployee);
+		setSelectedClientId(null);
+		setTab('dashboard');
+		setScreen('app');
+	};
+
+	const handleLogout = async () => {
+		try {
+			await logoutUser();
+		} catch {
+			// Session is cleared locally even if the logout request fails.
+		}
+
+		setEmployee(null);
+		setSelectedClientId(null);
+		setTab('dashboard');
+		setScreen('welcome');
+	};
+
+	const showBottomNav = screen === 'app' && !selectedClientId;
+
 	return (
 		<View style={styles.container}>
-			<StatusBar style="light" />
+			<StatusBar style={screen === 'app' ? 'dark' : 'light'} />
 			{screen === 'loading' ? (
 				<View style={styles.loading}>
 					<ActivityIndicator color="#FFFFFF" size="large" />
@@ -50,22 +79,32 @@ export default function App() {
 				<WelcomeScreen onContinue={() => setScreen('login')} />
 			) : null}
 			{screen === 'login' ? (
-				<LoginScreen
-					onSignedIn={(signedInEmployee) => {
-						setEmployee(signedInEmployee);
-						setScreen('home');
-					}}
+				<LoginScreen onSignedIn={openDashboard} />
+			) : null}
+			{screen === 'app' && selectedClientId ? (
+				<ClientDetailsScreen
+					clientId={selectedClientId}
+					onBack={() => setSelectedClientId(null)}
 				/>
 			) : null}
-			{screen === 'home' ? (
-				<HomeScreen
+			{screen === 'app' && !selectedClientId && tab === 'dashboard' ? (
+				<DashboardScreen
 					employee={employee}
-					onLogout={() => {
-						setEmployee(null);
-						setScreen('welcome');
-					}}
+					onLogout={handleLogout}
+					onOpenClient={setSelectedClientId}
+					onOpenClients={() => setTab('clients')}
 				/>
 			) : null}
+			{screen === 'app' && !selectedClientId && tab === 'clients' ? (
+				<ClientsScreen
+					onBack={() => setTab('dashboard')}
+					onOpenClient={setSelectedClientId}
+				/>
+			) : null}
+			{screen === 'app' && !selectedClientId && tab === 'profile' ? (
+				<ProfileScreen employee={employee} onLogout={handleLogout} />
+			) : null}
+			{showBottomNav ? <BottomNav activeTab={tab} onChange={setTab} /> : null}
 		</View>
 	);
 }
@@ -73,7 +112,7 @@ export default function App() {
 const styles = StyleSheet.create({
 	container: {
 		flex: 1,
-		backgroundColor: '#1D4ED8',
+		backgroundColor: '#F4F7FB',
 	},
 	loading: {
 		flex: 1,

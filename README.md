@@ -74,6 +74,20 @@ npm run web
 
 `npm run web` starts the dedicated web app. Use `npm run mobile` to start the Expo app.
 
+## URLs
+
+These values come from the repo root `.env` file:
+
+| App | URL |
+| --- | --- |
+| Server | `http://localhost:5000` (`SERVER_URL`) |
+| Web | `http://localhost:5173` (`FRONTEND_URL`) |
+| Mobile API | `http://localhost:5000` on iOS and web, `http://10.0.2.2:5000` on the Android emulator |
+
+The mobile app itself is opened through Expo. When you run it in the browser, it is usually at `http://localhost:8081`.
+
+If `SERVER_URL` or `FRONTEND_URL` is missing, the apps fall back to `http://localhost:5000` and `http://localhost:5173`.
+
 The same commands can be run from their package folders:
 
 - `apps/clientside/mobile`: `npm run mobile`

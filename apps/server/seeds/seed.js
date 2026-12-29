@@ -108,39 +108,33 @@ async function seedDatabase() {
 
         // 3. Seed clients
         const clients = [
-            [
-                'John Smith',
-                'john@example.com',
-                '+1 555 0101',
-                'Smith Technologies',
-                'New York, USA',
-            ],
-            [
-                'David Wilson',
-                'david@example.com',
-                '+1 555 0102',
-                'Wilson Solutions',
-                'California, USA',
-            ],
-            [
-                'Sarah Johnson',
-                'sarah@example.com',
-                '+1 555 0103',
-                'Johnson Enterprises',
-                'London, UK',
-            ],
+            ['Sarah Johnson', 'sarah.johnson@email.com', '+1 (555) 123-4567', 'Johnson Enterprises', 'London, UK', 51.5074000, -0.1278000, 12, 5, 4.80, true],
+            ['John Davis', 'john.davis@email.com', '+1 (555) 210-1188', 'Davis Logistics', 'Chicago, USA', 41.8781000, -87.6298000, 8, 3, 4.60, true],
+            ['Emily Martinez', 'emily.martinez@email.com', '+1 (555) 310-2299', 'Martinez Studio', 'Austin, USA', 30.2672000, -97.7431000, 6, 2, 4.90, true],
+            ['Michael Kim', 'michael.kim@email.com', '+1 (555) 410-3300', 'Kim Retail', 'Seattle, USA', 47.6062000, -122.3321000, 4, 1, 4.40, true],
+            ['Laura Taylor', 'laura.taylor@email.com', '+1 (555) 510-4411', 'Taylor Health', 'Boston, USA', 42.3601000, -71.0589000, 9, 4, 4.70, true],
+            ['David Wilson', 'david.wilson@email.com', '+1 (555) 610-5522', 'Wilson Solutions', 'California, USA', 36.7783000, -119.4179000, 5, 2, 4.50, true],
+            ['Sophia Perez', 'sophia.perez@email.com', '+1 (555) 710-6633', 'Perez Foods', 'Miami, USA', 25.7617000, -80.1918000, 7, 3, 4.30, false],
+            ['Robert Brown', 'robert.brown@email.com', '+1 (555) 810-7744', 'Brown Finance', 'New York, USA', 40.7128000, -74.0060000, 3, 1, 4.20, true],
+            ['John Smith', 'john@example.com', '+1 555 0101', 'Smith Technologies', 'New York, USA', 40.7306100, -73.9352420, 2, 1, 4.10, true],
         ];
 
         for (const client of clients) {
             await pool.execute(
                 `INSERT INTO dj_clients
-                    (client_name, email, phone, company_name, address)
-                 VALUES (?, ?, ?, ?, ?)
+                    (client_name, email, phone, company_name, address, latitude, longitude, appointments_count, requests_count, rating, is_active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON DUPLICATE KEY UPDATE
                     client_name = VALUES(client_name),
                     phone = VALUES(phone),
                     company_name = VALUES(company_name),
-                    address = VALUES(address)`,
+                    address = VALUES(address),
+                    latitude = VALUES(latitude),
+                    longitude = VALUES(longitude),
+                    appointments_count = VALUES(appointments_count),
+                    requests_count = VALUES(requests_count),
+                    rating = VALUES(rating),
+                    is_active = VALUES(is_active)`,
                 client
             );
         }

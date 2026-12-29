@@ -2,6 +2,7 @@
   "name": "gpstracker-web-preview",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "web": "vite"
   },

@@ -12,8 +12,9 @@ dotenv.config({
 
 const app = require("./app");
 const { initializeDatabase, pool } = require("./src/config/database");
+const { getListenPort, getServerUrl } = require("./src/config/urls");
 
-const PORT = process.env.PORT || 5001;
+const PORT = getListenPort();
 
 async function startServer() {
     try {
@@ -22,8 +23,18 @@ async function startServer() {
         }
 
         await initializeDatabase();
-        app.listen(PORT, () => {
-            console.log(`Server running at http://localhost:${PORT}`);
+        const server = app.listen(PORT, () => {
+            console.log(`Server running at ${getServerUrl()}`);
+        });
+
+        server.on("error", async (error) => {
+            if (error.code === "EADDRINUSE") {
+                console.error(`Unable to start server: port ${PORT} is already in use.`);
+            } else {
+                console.error(`Unable to start server: ${error.message}`);
+            }
+            await pool.end();
+            process.exitCode = 1;
         });
     } catch (error) {
         const details = error.errors

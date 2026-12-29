@@ -2,11 +2,21 @@ const express = require("express");
 const cors = require("cors");
 const authRoutes = require("./src/modules/authentication/auth.routes");
 const privilegeRoutes = require("./src/modules/privileges/privilege.routes");
+const clientRoutes = require("./src/modules/clients/client.routes");
+const { getAllowedOrigins, getServerUrl, getFrontendUrl } = require("./src/config/urls");
 
 const app = express();
+const allowedOrigins = getAllowedOrigins();
 
 app.use(cors({
-    origin: true,
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+            return;
+        }
+
+        callback(null, false);
+    },
     credentials: true,
     allowedHeaders: ['Content-Type', 'X-Client-App'],
 }));
@@ -16,12 +26,15 @@ app.use(express.json());
 // Test API
 app.get("/", (req, res) => {
     res.json({
-        message: "GPS Tracker API is running successfully"
+        message: "GPS Tracker API is running successfully",
+        serverUrl: getServerUrl(),
+        frontendUrl: getFrontendUrl(),
     });
 });
 
 app.use("/api/auth", authRoutes);
 app.use("/api/privileges", privilegeRoutes);
+app.use("/api/clients", clientRoutes);
 
 app.use((error, req, res, next) => {
     console.error(error);

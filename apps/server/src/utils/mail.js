@@ -1,3 +1,5 @@
+const { getFrontendUrl } = require('../config/urls');
+
 async function sendCredentialsEmail({ to, name, password, roleName, reset = false }) {
     const smtpHost = process.env.SMTP_HOST;
     const smtpUser = process.env.SMTP_USER;
@@ -37,7 +39,7 @@ async function sendCredentialsEmail({ to, name, password, roleName, reset = fals
                 `Email: ${to}`,
                 `Password: ${password}`,
                 '',
-                'Sign in at the admin portal and keep this password private.',
+                `Sign in at ${getFrontendUrl()} and keep this password private.`,
             ].join('\n'),
         });
 

@@ -136,6 +136,7 @@ async function initializeDatabase() {
 
         await connection.query('DROP TABLE IF EXISTS dj_employee_session');
         await migratePrivilegeSchema(connection);
+        await migrateClientSchema(connection);
         await syncPrivilegeCatalog(connection);
 
         console.log('Database initialized successfully.');
@@ -158,6 +159,14 @@ async function addColumn(connection, tableName, columnName, definition) {
     if (!(await columnExists(connection, tableName, columnName))) {
         await connection.query(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
     }
+}
+
+async function migrateClientSchema(connection) {
+    await addColumn(connection, 'dj_clients', 'latitude', 'DECIMAL(10, 7) NULL AFTER address');
+    await addColumn(connection, 'dj_clients', 'longitude', 'DECIMAL(10, 7) NULL AFTER latitude');
+    await addColumn(connection, 'dj_clients', 'appointments_count', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER longitude');
+    await addColumn(connection, 'dj_clients', 'requests_count', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER appointments_count');
+    await addColumn(connection, 'dj_clients', 'rating', 'DECIMAL(3, 2) NULL AFTER requests_count');
 }
 
 async function migratePrivilegeSchema(connection) {

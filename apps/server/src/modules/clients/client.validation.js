@@ -1,0 +1,57 @@
+function parsePositiveInt(value) {
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+        return null;
+    }
+    return parsed;
+}
+
+function validateClientId(clientId) {
+    const parsed = parsePositiveInt(clientId);
+
+    if (!parsed) {
+        return {
+            isValid: false,
+            errors: { clientId: 'Client id must be a positive integer.' },
+        };
+    }
+
+    return {
+        isValid: true,
+        value: parsed,
+    };
+}
+
+function validateListQuery(query = {}) {
+    const search = String(query.search || query.q || '').trim();
+    const limit = query.limit === undefined ? 50 : Number(query.limit);
+    const offset = query.offset === undefined ? 0 : Number(query.offset);
+    const errors = {};
+
+    if (search.length > 120) {
+        errors.search = 'Search must be 120 characters or fewer.';
+    }
+
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        errors.limit = 'Limit must be an integer between 1 and 100.';
+    }
+
+    if (!Number.isInteger(offset) || offset < 0) {
+        errors.offset = 'Offset must be an integer of 0 or more.';
+    }
+
+    return {
+        isValid: Object.keys(errors).length === 0,
+        errors,
+        value: {
+            search,
+            limit: Number.isInteger(limit) ? limit : 50,
+            offset: Number.isInteger(offset) ? offset : 0,
+        },
+    };
+}
+
+module.exports = {
+    validateClientId,
+    validateListQuery,
+};
