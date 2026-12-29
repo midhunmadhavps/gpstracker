@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { logoutUser } from '../../auth/api/auth.api';
+import { usePopup } from '../../../context/PopupContext';
 
 export default function ProfileScreen({ employee, onLogout }) {
-	const [message, setMessage] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const { showPopup } = usePopup();
 
 	const handleLogout = async () => {
 		setIsSubmitting(true);
-		setMessage('');
 
 		try {
 			await logoutUser();
 			onLogout?.();
 		} catch (error) {
-			setMessage(error.message || 'Unable to sign out. Try again.');
+			showPopup('Unable to sign out', error.message || 'Unable to sign out. Try again.');
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -31,7 +31,6 @@ export default function ProfileScreen({ employee, onLogout }) {
 						<Text style={styles.role}>{employee.categoryName}</Text>
 					) : null}
 				</View>
-				{message ? <Text style={styles.message}>{message}</Text> : null}
 				<Pressable
 					accessibilityRole="button"
 					disabled={isSubmitting}
@@ -78,10 +77,6 @@ const styles = StyleSheet.create({
 		marginTop: 8,
 		color: '#1D4ED8',
 		fontWeight: '700',
-	},
-	message: {
-		marginTop: 16,
-		color: '#B45309',
 	},
 	button: {
 		marginTop: 24,

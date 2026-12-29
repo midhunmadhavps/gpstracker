@@ -8,6 +8,7 @@ import {
 	Text,
 	View,
 } from 'react-native';
+import { usePopup } from '../../../context/PopupContext';
 import { getDashboard } from '../api/clients.api';
 import { getFirstName } from '../clients.service';
 
@@ -23,8 +24,8 @@ function StatCard({ label, value, tone }) {
 
 export default function DashboardScreen({ employee, onLogout, onOpenClients, onOpenClient }) {
 	const [dashboard, setDashboard] = useState(null);
-	const [message, setMessage] = useState('');
 	const [isLoading, setIsLoading] = useState(true);
+	const { showPopup } = usePopup();
 
 	useEffect(() => {
 		let isMounted = true;
@@ -33,12 +34,11 @@ export default function DashboardScreen({ employee, onLogout, onOpenClients, onO
 			.then((data) => {
 				if (isMounted) {
 					setDashboard(data.dashboard);
-					setMessage('');
 				}
 			})
 			.catch((error) => {
 				if (isMounted) {
-					setMessage(error.message || 'Unable to load dashboard.');
+					showPopup('Unable to load', error.message || 'Unable to load dashboard.');
 				}
 			})
 			.finally(() => {
@@ -50,7 +50,7 @@ export default function DashboardScreen({ employee, onLogout, onOpenClients, onO
 		return () => {
 			isMounted = false;
 		};
-	}, []);
+	}, [showPopup]);
 
 	return (
 		<SafeAreaView style={styles.safeArea}>
@@ -68,8 +68,6 @@ export default function DashboardScreen({ employee, onLogout, onOpenClients, onO
 				{isLoading ? (
 					<ActivityIndicator color="#1D4ED8" style={styles.loader} />
 				) : null}
-
-				{message ? <Text style={styles.message}>{message}</Text> : null}
 
 				{dashboard ? (
 					<>
@@ -167,10 +165,6 @@ const styles = StyleSheet.create({
 	},
 	loader: {
 		marginVertical: 24,
-	},
-	message: {
-		color: '#B45309',
-		marginBottom: 12,
 	},
 	heroCard: {
 		backgroundColor: '#1D4ED8',

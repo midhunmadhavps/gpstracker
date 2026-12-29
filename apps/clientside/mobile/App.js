@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { getCurrentEmployee, logoutUser } from './src/modules/auth/api/auth.api';
 import { requestEmployeeLocationAccess } from './src/modules/clients/location.service';
+import { PopupProvider } from './src/context/PopupContext';
 import LoginScreen from './src/modules/auth/screens/LoginScreen';
 import WelcomeScreen from './src/modules/auth/screens/WelcomeScreen';
 import BottomNav from './src/modules/clients/components/BottomNav';
@@ -70,45 +71,47 @@ export default function App() {
 	const showBottomNav = screen === 'app' && !selectedClientId;
 
 	return (
-		<View style={styles.container}>
-			<StatusBar style={screen === 'app' ? 'dark' : 'light'} />
-			{screen === 'loading' ? (
-				<View style={styles.loading}>
-					<ActivityIndicator color="#FFFFFF" size="large" />
-				</View>
-			) : null}
-			{screen === 'welcome' ? (
-				<WelcomeScreen onContinue={() => setScreen('login')} />
-			) : null}
-			{screen === 'login' ? (
-				<LoginScreen onSignedIn={openDashboard} />
-			) : null}
-			{screen === 'app' && selectedClientId ? (
-				<ClientDetailsScreen
-					clientId={selectedClientId}
-					employeeId={employee?.employeeId}
-					onBack={() => setSelectedClientId(null)}
-				/>
-			) : null}
-			{screen === 'app' && !selectedClientId && tab === 'dashboard' ? (
-				<DashboardScreen
-					employee={employee}
-					onLogout={handleLogout}
-					onOpenClient={setSelectedClientId}
-					onOpenClients={() => setTab('clients')}
-				/>
-			) : null}
-			{screen === 'app' && !selectedClientId && tab === 'clients' ? (
-				<ClientsScreen
-					onBack={() => setTab('dashboard')}
-					onOpenClient={setSelectedClientId}
-				/>
-			) : null}
-			{screen === 'app' && !selectedClientId && tab === 'profile' ? (
-				<ProfileScreen employee={employee} onLogout={handleLogout} />
-			) : null}
-			{showBottomNav ? <BottomNav activeTab={tab} onChange={setTab} /> : null}
-		</View>
+		<PopupProvider>
+			<View style={styles.container}>
+				<StatusBar style={screen === 'app' ? 'dark' : 'light'} />
+				{screen === 'loading' ? (
+					<View style={styles.loading}>
+						<ActivityIndicator color="#FFFFFF" size="large" />
+					</View>
+				) : null}
+				{screen === 'welcome' ? (
+					<WelcomeScreen onContinue={() => setScreen('login')} />
+				) : null}
+				{screen === 'login' ? (
+					<LoginScreen onSignedIn={openDashboard} />
+				) : null}
+				{screen === 'app' && selectedClientId ? (
+					<ClientDetailsScreen
+						clientId={selectedClientId}
+						employeeId={employee?.employeeId}
+						onBack={() => setSelectedClientId(null)}
+					/>
+				) : null}
+				{screen === 'app' && !selectedClientId && tab === 'dashboard' ? (
+					<DashboardScreen
+						employee={employee}
+						onLogout={handleLogout}
+						onOpenClient={setSelectedClientId}
+						onOpenClients={() => setTab('clients')}
+					/>
+				) : null}
+				{screen === 'app' && !selectedClientId && tab === 'clients' ? (
+					<ClientsScreen
+						onBack={() => setTab('dashboard')}
+						onOpenClient={setSelectedClientId}
+					/>
+				) : null}
+				{screen === 'app' && !selectedClientId && tab === 'profile' ? (
+					<ProfileScreen employee={employee} onLogout={handleLogout} />
+				) : null}
+				{showBottomNav ? <BottomNav activeTab={tab} onChange={setTab} /> : null}
+			</View>
+		</PopupProvider>
 	);
 }
 

@@ -2,28 +2,28 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { loginUser } from '../api/auth.api';
 import { requestEmployeeLocationAccess } from '../../clients/location.service';
+import { usePopup } from '../../../context/PopupContext';
 import AuthInput from './AuthInput';
 
 export default function LoginForm({ onSuccess }) {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
 	const [rememberMe, setRememberMe] = useState(false);
-	const [message, setMessage] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const { showPopup } = usePopup();
 
 	const handleSubmit = async () => {
 		if (!email.trim() || !password) {
-			setMessage('Enter your email and password to continue.');
+			showPopup('Validation', 'Enter your email and password to continue.');
 			return;
 		}
 
 		if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-			setMessage('Enter a valid email address.');
+			showPopup('Validation', 'Enter a valid email address.');
 			return;
 		}
 
 		setIsSubmitting(true);
-		setMessage('');
 
 		try {
 			const data = await loginUser(email.trim(), password, rememberMe);
@@ -35,7 +35,7 @@ export default function LoginForm({ onSuccess }) {
 			}
 			onSuccess?.(data.employee);
 		} catch (error) {
-			setMessage(error.message || 'Unable to sign in. Try again.');
+			showPopup('Unable to sign in', error.message || 'Unable to sign in. Try again.');
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -50,10 +50,7 @@ export default function LoginForm({ onSuccess }) {
 				placeholder="name@company.com"
 				textContentType="emailAddress"
 				value={email}
-				onChangeText={(value) => {
-					setEmail(value);
-					setMessage('');
-				}}
+				onChangeText={setEmail}
 			/>
 			<AuthInput
 				label="Password"
@@ -61,10 +58,7 @@ export default function LoginForm({ onSuccess }) {
 				secureTextEntry
 				textContentType="password"
 				value={password}
-				onChangeText={(value) => {
-					setPassword(value);
-					setMessage('');
-				}}
+				onChangeText={setPassword}
 			/>
 			<View style={styles.optionsRow}>
 				<Pressable
@@ -80,12 +74,11 @@ export default function LoginForm({ onSuccess }) {
 				</Pressable>
 				<Pressable
 					accessibilityRole="button"
-					onPress={() => setMessage('Password recovery will be available soon.')}
+					onPress={() => showPopup('Forgot password', 'Password recovery will be available soon.')}
 				>
 					<Text style={styles.forgotText}>Forgot password?</Text>
 				</Pressable>
 			</View>
-			{message ? <Text style={styles.message}>{message}</Text> : null}
 			<Pressable
 				accessibilityRole="button"
 				disabled={isSubmitting}
@@ -147,12 +140,6 @@ const styles = StyleSheet.create({
 		color: '#1D4ED8',
 		fontSize: 14,
 		fontWeight: '700',
-	},
-	message: {
-		color: '#B45309',
-		fontSize: 13,
-		lineHeight: 18,
-		marginTop: -8,
 	},
 	submitButton: {
 		height: 50,

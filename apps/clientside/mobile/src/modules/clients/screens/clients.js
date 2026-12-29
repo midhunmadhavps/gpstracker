@@ -9,6 +9,7 @@ import {
 	TextInput,
 	View,
 } from 'react-native';
+import { usePopup } from '../../../context/PopupContext';
 import { getClients } from '../api/clients.api';
 import { getAvatarTone, getInitials } from '../clients.service';
 
@@ -16,8 +17,8 @@ export default function ClientsScreen({ onBack, onOpenClient }) {
 	const [search, setSearch] = useState('');
 	const [clients, setClients] = useState([]);
 	const [total, setTotal] = useState(0);
-	const [message, setMessage] = useState('');
 	const [isLoading, setIsLoading] = useState(true);
+	const { showPopup } = usePopup();
 
 	useEffect(() => {
 		let isMounted = true;
@@ -27,12 +28,11 @@ export default function ClientsScreen({ onBack, onOpenClient }) {
 					if (isMounted) {
 						setClients(data.clients || []);
 						setTotal(data.total || 0);
-						setMessage('');
 					}
 				})
 				.catch((error) => {
 					if (isMounted) {
-						setMessage(error.message || 'Unable to load clients.');
+						showPopup('Unable to load', error.message || 'Unable to load clients.');
 					}
 				})
 				.finally(() => {
@@ -46,7 +46,7 @@ export default function ClientsScreen({ onBack, onOpenClient }) {
 			isMounted = false;
 			clearTimeout(timer);
 		};
-	}, [search]);
+	}, [search, showPopup]);
 
 	return (
 		<SafeAreaView style={styles.safeArea}>
@@ -70,7 +70,6 @@ export default function ClientsScreen({ onBack, onOpenClient }) {
 			</View>
 
 			{isLoading ? <ActivityIndicator color="#1D4ED8" style={styles.loader} /> : null}
-			{message ? <Text style={styles.message}>{message}</Text> : null}
 
 			<ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
 				{!isLoading && !clients.length ? (
@@ -159,11 +158,6 @@ const styles = StyleSheet.create({
 	},
 	loader: {
 		marginVertical: 12,
-	},
-	message: {
-		color: '#B45309',
-		paddingHorizontal: 20,
-		marginBottom: 8,
 	},
 	list: {
 		paddingHorizontal: 20,
