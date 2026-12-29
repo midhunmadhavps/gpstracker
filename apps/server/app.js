@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const authRoutes = require("./src/modules/authentication/auth.routes");
+const privilegeRoutes = require("./src/modules/privileges/privilege.routes");
 const employeeRoutes = require("./src/modules/employees/employee.routes");
 const clientRoutes = require("./src/modules/clients/client.routes");
 const { getAllowedOrigins, getServerUrl, getFrontendUrl } = require("./src/config/urls");
@@ -35,6 +36,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/privileges", privilegeRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/clients", clientRoutes);
 

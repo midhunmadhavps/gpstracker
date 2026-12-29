@@ -1,10 +1,18 @@
-export default function MessagePopup({ popup, onClose }) {
+export default function MessagePopup({ popup, onClose, onConfirm }) {
 	if (!popup) {
 		return null;
 	}
 
-	const type = popup.type === 'error' ? 'error' : popup.type === 'info' ? 'info' : 'success';
-	const title = popup.title || (type === 'error' ? 'Error' : type === 'info' ? 'Notice' : 'Success');
+	const type = popup.type === 'error'
+		? 'error'
+		: popup.type === 'info'
+			? 'info'
+			: popup.type === 'confirm'
+				? 'confirm'
+				: 'success';
+	const title = popup.title || (
+		type === 'error' ? 'Error' : type === 'info' ? 'Notice' : type === 'confirm' ? 'Confirm' : 'Success'
+	);
 
 	return (
 		<div className="message-popup-backdrop" onClick={onClose}>
@@ -16,7 +24,7 @@ export default function MessagePopup({ popup, onClose }) {
 				onClick={(event) => event.stopPropagation()}
 			>
 				<div className="message-popup-icon" aria-hidden="true">
-					{type === 'error' ? '!' : type === 'info' ? 'i' : '✓'}
+					{type === 'error' || type === 'confirm' ? '!' : type === 'info' ? 'i' : '✓'}
 				</div>
 				<h3 id="message-popup-title">{title}</h3>
 				<p className="message-popup-text">{popup.message}</p>
@@ -30,9 +38,20 @@ export default function MessagePopup({ popup, onClose }) {
 						))}
 					</dl>
 				) : null}
-				<button className="message-popup-button" type="button" onClick={onClose}>
-					{popup.actionLabel || 'OK'}
-				</button>
+				{type === 'confirm' ? (
+					<div className="message-popup-actions">
+						<button className="message-popup-cancel" type="button" onClick={onClose}>
+							{popup.cancelLabel || 'Cancel'}
+						</button>
+						<button className="message-popup-button" type="button" onClick={onConfirm}>
+							{popup.confirmLabel || 'Confirm'}
+						</button>
+					</div>
+				) : (
+					<button className="message-popup-button" type="button" onClick={onClose}>
+						{popup.actionLabel || 'OK'}
+					</button>
+				)}
 			</div>
 		</div>
 	);

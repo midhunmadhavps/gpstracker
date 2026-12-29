@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import MessagePopup from './MessagePopup.jsx';
 import './Popup.css';
 
@@ -15,23 +15,35 @@ function normalizePopup(type, input) {
 		message: input?.message || '',
 		details: input?.details,
 		actionLabel: input?.actionLabel,
+		confirmLabel: input?.confirmLabel,
+		cancelLabel: input?.cancelLabel,
 	};
 }
 
 export function PopupProvider({ children }) {
 	const [popup, setPopup] = useState(null);
+	const confirmResolverRef = useRef(null);
+
+	const finishConfirm = useCallback((result) => {
+		if (confirmResolverRef.current) {
+			confirmResolverRef.current(result);
+			confirmResolverRef.current = null;
+		}
+	}, []);
 
 	const closePopup = useCallback(() => {
+		finishConfirm(false);
 		setPopup(null);
-	}, []);
+	}, [finishConfirm]);
 
 	const showPopup = useCallback((type, input) => {
 		const nextPopup = normalizePopup(type, input);
 		if (!nextPopup.message && !nextPopup.details?.length) {
 			return;
 		}
+		finishConfirm(false);
 		setPopup(nextPopup);
-	}, []);
+	}, [finishConfirm]);
 
 	const showSuccess = useCallback((input) => {
 		showPopup('success', input);
@@ -44,6 +56,25 @@ export function PopupProvider({ children }) {
 	const showInfo = useCallback((input) => {
 		showPopup('info', input);
 	}, [showPopup]);
+
+	const showConfirm = useCallback((input) => {
+		const nextPopup = normalizePopup('confirm', input);
+		if (!nextPopup.message) {
+			return Promise.resolve(false);
+		}
+
+		finishConfirm(false);
+		setPopup(nextPopup);
+
+		return new Promise((resolve) => {
+			confirmResolverRef.current = resolve;
+		});
+	}, [finishConfirm]);
+
+	const confirmPopup = useCallback(() => {
+		finishConfirm(true);
+		setPopup(null);
+	}, [finishConfirm]);
 
 	useEffect(() => {
 		if (!popup) {
@@ -65,13 +96,14 @@ export function PopupProvider({ children }) {
 		showSuccess,
 		showError,
 		showInfo,
+		showConfirm,
 		closePopup,
-	}), [showPopup, showSuccess, showError, showInfo, closePopup]);
+	}), [showPopup, showSuccess, showError, showInfo, showConfirm, closePopup]);
 
 	return (
 		<PopupContext.Provider value={value}>
 			{children}
-			<MessagePopup popup={popup} onClose={closePopup} />
+			<MessagePopup popup={popup} onClose={closePopup} onConfirm={confirmPopup} />
 		</PopupContext.Provider>
 	);
 }

@@ -9,6 +9,193 @@ async function listActions() {
     return rows;
 }
 
+async function countActions() {
+    const [rows] = await pool.execute(
+        'SELECT COUNT(*) AS total FROM dj_privileged_action'
+    );
+    return Number(rows[0]?.total || 0);
+}
+
+async function listActionNames({ limit = 5, offset = 0 } = {}) {
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT id, action_code, action_name, user_level
+         FROM dj_privileged_action
+         ORDER BY id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`
+    );
+    return rows;
+}
+
+async function findActionById(actionId) {
+    const [rows] = await pool.execute(
+        `SELECT id, action_code, action_name, user_level
+         FROM dj_privileged_action
+         WHERE id = ?
+         LIMIT 1`,
+        [actionId]
+    );
+    return rows[0] || null;
+}
+
+async function findActionByCode(actionCode) {
+    const [rows] = await pool.execute(
+        `SELECT id, action_code, action_name, user_level
+         FROM dj_privileged_action
+         WHERE action_code = ?
+         LIMIT 1`,
+        [actionCode]
+    );
+    return rows[0] || null;
+}
+
+async function listEmployeesForGrant() {
+    const [rows] = await pool.execute(
+        `SELECT
+            e.employee_id,
+            e.name,
+            e.email,
+            g.id AS group_id,
+            g.group_name
+         FROM dj_employee e
+         INNER JOIN dj_employee_group g ON g.id = e.category_id
+         WHERE e.is_active = TRUE
+         ORDER BY e.name ASC, e.employee_id ASC`
+    );
+    return rows;
+}
+
+async function findEmployeeForGrant(employeeId) {
+    const [rows] = await pool.execute(
+        `SELECT
+            e.employee_id,
+            e.name,
+            e.email,
+            e.is_active,
+            g.id AS group_id,
+            g.group_name
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         WHERE e.employee_id = ?
+         LIMIT 1`,
+        [employeeId]
+    );
+    return rows[0] || null;
+}
+
+async function createAction({ actionCode, actionName }) {
+    const [result] = await pool.execute(
+        `INSERT INTO dj_privileged_action (action_code, action_name)
+         VALUES (?, ?)`,
+        [actionCode, actionName]
+    );
+    return result.insertId;
+}
+
+async function deleteActionAndGroupGrants(actionId) {
+    const connection = await pool.getConnection();
+
+    try {
+        await connection.beginTransaction();
+        const [groupResult] = await connection.execute(
+            'DELETE FROM dj_privileged_employee_group WHERE action_id = ?',
+            [actionId]
+        );
+        await connection.execute(
+            'DELETE FROM dj_privileged_employee_group_users WHERE action_id = ?',
+            [actionId]
+        );
+        await connection.execute(
+            'DELETE FROM dj_privileged_action WHERE id = ?',
+            [actionId]
+        );
+        await connection.commit();
+        return Number(groupResult.affectedRows || 0);
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
+const employeesForActionWhere = `
+    g.is_super_admin = TRUE
+    OR e.category_id IN (
+        SELECT customer_group_id
+        FROM dj_privileged_employee_group
+        WHERE action_id = ?
+    )
+    OR e.employee_id IN (
+        SELECT customer_id
+        FROM dj_privileged_employee_group_users
+        WHERE action_id = ?
+    )
+`;
+
+async function countEmployeesForAction(actionId) {
+    const [rows] = await pool.execute(
+        `SELECT COUNT(DISTINCT e.employee_id) AS total
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         WHERE ${employeesForActionWhere}`,
+        [actionId, actionId]
+    );
+    return Number(rows[0]?.total || 0);
+}
+
+async function listEmployeesForAction(actionId, { limit = 5, offset = 0 } = {}) {
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT DISTINCT
+            e.employee_id,
+            e.name,
+            e.email,
+            e.is_active,
+            g.id AS group_id,
+            g.group_name
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         WHERE ${employeesForActionWhere}
+         ORDER BY e.name ASC, e.employee_id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+        [actionId, actionId]
+    );
+    return rows;
+}
+
+async function createGroupGrant(actionId, groupId, groupName) {
+    await pool.execute(
+        `INSERT INTO dj_privileged_employee_group
+            (action_id, customer_group_id, customer_group)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE customer_group = VALUES(customer_group)`,
+        [actionId, groupId, groupName]
+    );
+}
+
+async function findGroupGrant(actionId, groupId) {
+    const [rows] = await pool.execute(
+        `SELECT id, action_id, customer_group_id, customer_group
+         FROM dj_privileged_employee_group
+         WHERE action_id = ? AND customer_group_id = ?
+         LIMIT 1`,
+        [actionId, groupId]
+    );
+    return rows[0] || null;
+}
+
+async function deleteGroupGrant(actionId, groupId) {
+    const [result] = await pool.execute(
+        `DELETE FROM dj_privileged_employee_group
+         WHERE action_id = ? AND customer_group_id = ?`,
+        [actionId, groupId]
+    );
+    return Number(result.affectedRows || 0);
+}
+
 async function listAccessForEmployee(employeeId) {
     const [rows] = await pool.execute(
         `SELECT
@@ -40,5 +227,18 @@ async function listAccessForEmployee(employeeId) {
 
 module.exports = {
     listActions,
+    countActions,
+    listActionNames,
+    findActionById,
+    findActionByCode,
+    listEmployeesForGrant,
+    findEmployeeForGrant,
+    createAction,
+    deleteActionAndGroupGrants,
+    countEmployeesForAction,
+    listEmployeesForAction,
+    createGroupGrant,
+    findGroupGrant,
+    deleteGroupGrant,
     listAccessForEmployee,
 };

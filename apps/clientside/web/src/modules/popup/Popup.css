@@ -35,7 +35,8 @@
 	color: #15803d;
 }
 
-.message-popup.error .message-popup-icon {
+.message-popup.error .message-popup-icon,
+.message-popup.confirm .message-popup-icon {
 	background: #fee2e2;
 	color: #b91c1c;
 }
@@ -96,8 +97,30 @@
 	font-weight: 600;
 }
 
-.message-popup.error .message-popup-button {
+.message-popup.error .message-popup-button,
+.message-popup.confirm .message-popup-button {
 	background: #b91c1c;
+}
+
+.message-popup-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+	width: 100%;
+	margin-top: 8px;
+}
+
+.message-popup-cancel {
+	height: 42px;
+	border: 0;
+	border-radius: 10px;
+	background: #eff6ff;
+	color: #1d4ed8;
+	font-weight: 600;
+}
+
+.message-popup-actions .message-popup-button {
+	margin-top: 0;
 }
 
 .message-popup.success .message-popup-button {
