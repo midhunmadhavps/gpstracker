@@ -8,7 +8,11 @@ async function findEmployeeByEmail(email) {
             e.email,
             e.category_id,
             e.password_hash,
-            g.group_name
+            e.is_active,
+            g.group_name,
+            g.role_key,
+            g.is_super_admin,
+            g.is_active AS role_active
          FROM dj_employee e
          LEFT JOIN dj_employee_group g
             ON g.id = e.category_id
@@ -27,7 +31,11 @@ async function findEmployeeById(employeeId) {
             e.name,
             e.email,
             e.category_id,
+            e.is_active,
             g.group_name,
+            g.role_key,
+            g.is_super_admin,
+            g.is_active AS role_active,
             e.created_at,
             e.updated_at
          FROM dj_employee e

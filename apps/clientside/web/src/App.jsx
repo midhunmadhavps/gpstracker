@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getCurrentEmployee } from './api/auth.js';
 import LoginScreen from './modules/authentication/LoginScreen.jsx';
-import HomeScreen from './modules/home/HomeScreen.jsx';
+import AdminShell from './modules/admin/AdminShell.jsx';
 
 export default function App() {
 	const [screen, setScreen] = useState('loading');
 	const [employee, setEmployee] = useState(null);
+
+	const handleEmployeeChange = useCallback((nextEmployee) => {
+		setEmployee(nextEmployee);
+	}, []);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -41,8 +45,9 @@ export default function App() {
 
 	if (screen === 'home') {
 		return (
-			<HomeScreen
+			<AdminShell
 				employee={employee}
+				onEmployeeChange={handleEmployeeChange}
 				onLogout={() => {
 					setEmployee(null);
 					setScreen('login');

@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const authRoutes = require("./src/modules/authentication/auth.routes");
+const privilegeRoutes = require("./src/modules/privileges/privilege.routes");
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/privileges", privilegeRoutes);
 
 app.use((error, req, res, next) => {
     console.error(error);

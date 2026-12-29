@@ -1,5 +1,6 @@
 const mysql = require('mysql2/promise');
 const { tableStatements } = require('./database_schema');
+const { adminScreens, defaultRoleScreens } = require('./adminScreens');
 
 const requiredSettings = [
     'MYSQL_HOST',
@@ -24,9 +25,12 @@ const pool = mysql.createPool({
 });
 
 async function initializeDatabase() {
-    const missingSettings = requiredSettings.filter(
-        (setting) => !process.env[setting]
-    );
+    const missingSettings = requiredSettings.filter((setting) => {
+        if (setting === 'MYSQL_PASSWORD') {
+            return process.env.MYSQL_PASSWORD === undefined;
+        }
+        return !process.env[setting];
+    });
 
     if (missingSettings.length) {
         throw new Error(
@@ -131,10 +135,127 @@ async function initializeDatabase() {
         }
 
         await connection.query('DROP TABLE IF EXISTS dj_employee_session');
+        await migratePrivilegeSchema(connection);
+        await syncPrivilegeCatalog(connection);
 
         console.log('Database initialized successfully.');
     } finally {
         connection.release();
+    }
+}
+
+async function columnExists(connection, tableName, columnName) {
+    const [rows] = await connection.query(
+        `SELECT COUNT(*) AS total
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+        [process.env.MYSQL_DATABASE, tableName, columnName]
+    );
+    return rows[0].total > 0;
+}
+
+async function addColumn(connection, tableName, columnName, definition) {
+    if (!(await columnExists(connection, tableName, columnName))) {
+        await connection.query(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
+    }
+}
+
+async function migratePrivilegeSchema(connection) {
+    await addColumn(connection, 'dj_employee_group', 'role_key', 'VARCHAR(80) NULL AFTER group_name');
+    await addColumn(connection, 'dj_employee_group', 'is_system', 'BOOLEAN NOT NULL DEFAULT FALSE');
+    await addColumn(connection, 'dj_employee_group', 'is_super_admin', 'BOOLEAN NOT NULL DEFAULT FALSE');
+    await addColumn(connection, 'dj_employee', 'is_active', 'BOOLEAN NOT NULL DEFAULT TRUE');
+    await addColumn(connection, 'dj_employee', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
+}
+
+async function syncPrivilegeCatalog(connection) {
+    for (const screen of adminScreens) {
+        await connection.query(
+            `INSERT INTO dj_admin_screen (screen_key, screen_name, route_path, description, sort_order, is_active)
+             VALUES (?, ?, ?, ?, ?, TRUE)
+             ON DUPLICATE KEY UPDATE
+                screen_name = VALUES(screen_name),
+                route_path = VALUES(route_path),
+                description = VALUES(description),
+                sort_order = VALUES(sort_order),
+                is_active = TRUE`,
+            [screen.key, screen.name, screen.path, screen.description, screen.sortOrder]
+        );
+    }
+
+    const systemRoles = [
+        ['SUPER_ADMIN', 'Super Admin', 'Full access to every admin screen', true, true],
+        ['ADMIN', 'Admin', 'Administrator group', true, false],
+        ['MANAGER', 'Manager', 'Manager group', true, false],
+        ['EMPLOYEE', 'Employee', 'General employee group', true, false],
+        ['HR', 'HR', 'HR group', true, false],
+    ];
+
+    for (const [roleKey, groupName, description, isSystem, isSuperAdmin] of systemRoles) {
+        await connection.query(
+            `INSERT INTO dj_employee_group (group_name, role_key, description, is_system, is_super_admin, is_active)
+             VALUES (?, ?, ?, ?, ?, TRUE)
+             ON DUPLICATE KEY UPDATE
+                role_key = VALUES(role_key),
+                description = VALUES(description),
+                is_system = VALUES(is_system),
+                is_super_admin = VALUES(is_super_admin)`,
+            [groupName, roleKey, description, isSystem, isSuperAdmin]
+        );
+    }
+
+    await connection.query(
+        `UPDATE dj_employee_group
+         SET role_key = UPPER(REPLACE(group_name, ' ', '_'))
+         WHERE role_key IS NULL OR role_key = ''`
+    );
+
+    const [roleKeyIndex] = await connection.query(
+        `SHOW INDEX FROM dj_employee_group WHERE Key_name = 'uq_dj_employee_group_role_key'`
+    );
+    if (!roleKeyIndex.length) {
+        try {
+            await connection.query(
+                'ALTER TABLE dj_employee_group ADD UNIQUE KEY uq_dj_employee_group_role_key (role_key)'
+            );
+        } catch (error) {
+            if (error.code !== 'ER_DUP_ENTRY' && error.code !== 'ER_DUP_KEYNAME') {
+                throw error;
+            }
+        }
+    }
+
+    const [screens] = await connection.query('SELECT screen_id, screen_key FROM dj_admin_screen');
+    const [roles] = await connection.query('SELECT id, role_key, is_super_admin FROM dj_employee_group');
+    const screenMap = Object.fromEntries(screens.map((screen) => [screen.screen_key, screen.screen_id]));
+
+    for (const role of roles) {
+        const [existing] = await connection.query(
+            'SELECT COUNT(*) AS total FROM dj_role_screen WHERE role_id = ?',
+            [role.id]
+        );
+
+        if (existing[0].total > 0 && !role.is_super_admin) {
+            continue;
+        }
+
+        const grantedKeys = role.is_super_admin
+            ? adminScreens.map((screen) => screen.key)
+            : defaultRoleScreens[role.role_key];
+
+        if (!grantedKeys) {
+            continue;
+        }
+
+        for (const screenKey of grantedKeys) {
+            if (!screenMap[screenKey]) {
+                continue;
+            }
+            await connection.query(
+                `INSERT IGNORE INTO dj_role_screen (role_id, screen_id) VALUES (?, ?)`,
+                [role.id, screenMap[screenKey]]
+            );
+        }
     }
 }
 

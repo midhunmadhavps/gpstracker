@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const authModel = require('./auth.model');
+const privilegeService = require('../privileges/privilege.service');
 
 function getJwtSecret() {
     if (!process.env.JWT_SECRET) {
@@ -32,7 +33,7 @@ function getRefreshExpiryDate(rememberMe) {
     return expiresAt;
 }
 
-function toPublicEmployee(employee) {
+function toPublicEmployee(employee, access = {}) {
     return {
         employeeId: Number(employee.employee_id || employee.employeeId),
         name: employee.name || null,
@@ -41,7 +42,18 @@ function toPublicEmployee(employee) {
             ? Number(employee.category_id)
             : null,
         categoryName: employee.group_name || null,
+        roleKey: employee.role_key || null,
+        isSuperAdmin: Boolean(access.isSuperAdmin),
+        screens: access.screens || [],
+        screenKeys: access.screenKeys || [],
     };
+}
+
+function isInactive(employee) {
+    return employee.is_active === 0
+        || employee.is_active === false
+        || employee.role_active === 0
+        || employee.role_active === false;
 }
 
 function createAccessToken(employee) {
@@ -101,12 +113,16 @@ function verifyToken(token, expectedType) {
     }
 }
 
-function issueTokens(employee, rememberMe) {
+async function issueTokens(employee, rememberMe) {
+    const access = await privilegeService.getAccessForEmployee(
+        employee.employee_id || employee.employeeId
+    );
+
     return {
         accessToken: createAccessToken(employee),
         refreshToken: createRefreshToken(employee, rememberMe),
         refreshExpiresAt: getRefreshExpiryDate(rememberMe),
-        employee: toPublicEmployee(employee),
+        employee: toPublicEmployee(employee, access),
         rememberMe: Boolean(rememberMe),
     };
 }
@@ -125,6 +141,12 @@ async function login({ email, password, rememberMe }) {
     if (!passwordMatches) {
         const error = new Error('Invalid email or password.');
         error.statusCode = 401;
+        throw error;
+    }
+
+    if (isInactive(employee)) {
+        const error = new Error('Your account is inactive. Contact Super Admin.');
+        error.statusCode = 403;
         throw error;
     }
 
@@ -148,7 +170,7 @@ async function refreshTokens(refreshToken) {
 
     const employee = await authModel.findEmployeeById(payload.sub);
 
-    if (!employee) {
+    if (!employee || isInactive(employee)) {
         const error = new Error('Invalid refresh token.');
         error.statusCode = 401;
         throw error;
@@ -170,11 +192,12 @@ async function getAuthenticatedEmployee(accessToken) {
 
     const employee = await authModel.findEmployeeById(payload.sub);
 
-    if (!employee) {
+    if (!employee || isInactive(employee)) {
         return null;
     }
 
-    return toPublicEmployee(employee);
+    const access = await privilegeService.getAccessForEmployee(employee.employee_id);
+    return toPublicEmployee(employee, access);
 }
 
 module.exports = {

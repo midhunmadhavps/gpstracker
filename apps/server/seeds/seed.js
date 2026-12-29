@@ -21,14 +21,10 @@ async function seedDatabase() {
         await initializeDatabase();
 
         // 1. Seed employee
-        const adminEmail = process.env.SEED_ADMIN_EMAIL;
-        const adminPassword = process.env.SEED_ADMIN_PASSWORD;
-
-        if (!adminEmail || !adminPassword) {
-            throw new Error(
-                'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required.'
-            );
-        }
+        const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@djsolutions.com';
+        const adminPassword = process.env.SEED_ADMIN_PASSWORD
+            || process.env.SUPER_ADMIN_PASSWORD
+            || 'Admin@123';
 
         const passwordHash = await bcrypt.hash(adminPassword, 12);
         const itPasswordHash = await bcrypt.hash('Admin@123', 12);
@@ -45,30 +41,49 @@ async function seedDatabase() {
             [8, 'Support', 'Support group'],
         ];
 
-        for (const [id, groupName, description] of groups) {
+        for (const [, groupName, description] of groups) {
             await pool.execute(
                 `INSERT INTO dj_employee_group
-                    (id, group_name, description)
-                 VALUES (?, ?, ?)
+                    (group_name, description)
+                 VALUES (?, ?)
                  ON DUPLICATE KEY UPDATE
-                    group_name = VALUES(group_name),
                     description = VALUES(description)`,
-                [id, groupName, description]
+                [groupName, description]
             );
         }
 
-        const adminGroupId = 1;
-        const itGroupId = 4;
+        await pool.execute(
+            `UPDATE dj_employee_group
+             SET role_key = UPPER(REPLACE(group_name, ' ', '_'))
+             WHERE role_key IS NULL OR role_key = ''`
+        );
+
+        const [superAdminRoles] = await pool.execute(
+            `SELECT id FROM dj_employee_group WHERE role_key = 'SUPER_ADMIN' LIMIT 1`
+        );
+        const [itGroups] = await pool.execute(
+            `SELECT id FROM dj_employee_group WHERE group_name = 'IT wing' LIMIT 1`
+        );
+        const superAdminGroupId = superAdminRoles[0]?.id;
+        const itGroupId = itGroups[0]?.id;
+
+        if (!superAdminGroupId) {
+            throw new Error('Super Admin role was not created.');
+        }
+        if (!itGroupId) {
+            throw new Error('IT wing role was not created.');
+        }
 
         // 2. Seed employees
         await pool.execute(
-            `INSERT INTO dj_employee (name, email, category_id, password_hash)
-             VALUES (?, ?, ?, ?)
+            `INSERT INTO dj_employee (name, email, category_id, password_hash, is_active)
+             VALUES (?, ?, ?, ?, TRUE)
              ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
-                email = VALUES(email),
-                category_id = VALUES(category_id)`,
-            ['Admin', adminEmail, adminGroupId, passwordHash]
+                category_id = VALUES(category_id),
+                password_hash = VALUES(password_hash),
+                is_active = TRUE`,
+            ['Super Admin', adminEmail, superAdminGroupId, passwordHash]
         );
 
         await pool.execute(

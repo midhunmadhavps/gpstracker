@@ -126,7 +126,7 @@ export default function LoginScreen({ onSignedIn }) {
 									<button
 										className="forgot-link"
 										type="button"
-										onClick={() => setMessage('Password recovery will be available soon.')}
+										onClick={() => setMessage('Ask Super Admin to reset your password from Roles & Privileges.')}
 									>
 										Forgot password?
 									</button>
