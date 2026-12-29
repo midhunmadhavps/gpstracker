@@ -155,7 +155,7 @@ export default function LoginScreen({ onSignedIn }) {
 									<button
 										className="forgot-link"
 										type="button"
-										onClick={() => showInfo('Ask Super Admin to reset your password from Roles & Privileges.')}
+										onClick={() => showInfo('Ask Super Admin to reset your password.')}
 									>
 										Forgot password?
 									</button>

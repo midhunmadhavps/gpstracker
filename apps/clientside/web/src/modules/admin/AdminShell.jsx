@@ -4,7 +4,6 @@ import {
 	getPrivilegedScreens,
 	hasScreen,
 } from '../../../../shared/src/modules/privileges/index.js';
-import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
 import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
 import EmployeesScreen from '../employees/EmployeesScreen.jsx';
 import PlaceholderScreen from './PlaceholderScreen.jsx';
@@ -14,7 +13,7 @@ import './AdminShell.css';
 export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 	const { showError } = usePopup();
 	const [currentEmployee, setCurrentEmployee] = useState(employee);
-	const screens = getPrivilegedScreens(currentEmployee);
+	const screens = getPrivilegedScreens(currentEmployee).filter((screen) => screen.screenKey !== 'privileges');
 	const [activeKey, setActiveKey] = useState(screens[0]?.screenKey || '');
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -111,8 +110,6 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 							<h2>No privileged screens yet</h2>
 							<p>Ask Super Admin to assign screens to your role.</p>
 						</section>
-					) : activeScreen.screenKey === 'privileges' && hasScreen(currentEmployee, 'privileges') ? (
-						<PrivilegesScreen employee={currentEmployee} />
 					) : activeScreen.screenKey === 'tracking' && hasScreen(currentEmployee, 'tracking') ? (
 						<LiveTrackingScreen />
 					) : activeScreen.screenKey === 'employees' && hasScreen(currentEmployee, 'employees') ? (
