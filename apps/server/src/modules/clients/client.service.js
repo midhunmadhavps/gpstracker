@@ -20,9 +20,11 @@ function toPublicClient(row) {
         address: row.address || null,
         latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
         longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
+        locationLink: row.location_link || null,
         appointmentsCount: Number(row.appointments_count || 0),
         requestsCount: Number(row.requests_count || 0),
         rating: row.rating === null || row.rating === undefined ? null : Number(row.rating),
+        employeeId: row.employee_id ? Number(row.employee_id) : null,
         isActive: Boolean(row.is_active),
         status: row.is_active ? 'Active' : 'Inactive',
         joinedOn: row.created_at,
@@ -52,11 +54,24 @@ function formatActivityTime(value) {
     return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-async function getDashboard() {
+function canViewAllClients(employee) {
+    return Boolean(employee?.isSuperAdmin) || employee?.roleKey === 'ADMIN';
+}
+
+function getAssignedEmployeeId(employee) {
+    if (canViewAllClients(employee)) {
+        return null;
+    }
+
+    return employee?.employeeId || null;
+}
+
+async function getDashboard(employee) {
+    const employeeId = getAssignedEmployeeId(employee);
     const [stats, latestClient, recentClients] = await Promise.all([
-        clientModel.getDashboardStats(),
-        clientModel.findLatestClient(),
-        clientModel.listRecentClients(5),
+        clientModel.getDashboardStats(employeeId),
+        clientModel.findLatestClient(employeeId),
+        clientModel.listRecentClients(5, employeeId),
     ]);
 
     return {
@@ -74,8 +89,11 @@ async function getDashboard() {
     };
 }
 
-async function listClients(query) {
-    const result = await clientModel.listClients(query);
+async function listClients(query, employee) {
+    const result = await clientModel.listClients({
+        ...query,
+        employeeId: getAssignedEmployeeId(employee),
+    });
 
     return {
         total: result.total,
@@ -83,8 +101,8 @@ async function listClients(query) {
     };
 }
 
-async function getClientById(clientId) {
-    const client = await clientModel.findClientById(clientId);
+async function getClientById(clientId, employee) {
+    const client = await clientModel.findClientById(clientId, getAssignedEmployeeId(employee));
 
     if (!client) {
         throw httpError('Client not found.', 404);

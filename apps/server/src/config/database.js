@@ -164,9 +164,38 @@ async function addColumn(connection, tableName, columnName, definition) {
 async function migrateClientSchema(connection) {
     await addColumn(connection, 'dj_clients', 'latitude', 'DECIMAL(10, 7) NULL AFTER address');
     await addColumn(connection, 'dj_clients', 'longitude', 'DECIMAL(10, 7) NULL AFTER latitude');
-    await addColumn(connection, 'dj_clients', 'appointments_count', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER longitude');
+    await addColumn(connection, 'dj_clients', 'location_link', 'VARCHAR(500) NULL AFTER longitude');
+    await addColumn(connection, 'dj_clients', 'appointments_count', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER location_link');
     await addColumn(connection, 'dj_clients', 'requests_count', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER appointments_count');
     await addColumn(connection, 'dj_clients', 'rating', 'DECIMAL(3, 2) NULL AFTER requests_count');
+    await addColumn(connection, 'dj_clients', 'employee_id', 'BIGINT UNSIGNED NULL AFTER rating');
+
+    const [employeeIndexes] = await connection.query(
+        `SHOW INDEX FROM dj_clients WHERE Key_name = 'idx_dj_clients_employee'`
+    );
+    if (!employeeIndexes.length) {
+        await connection.query(
+            'ALTER TABLE dj_clients ADD KEY idx_dj_clients_employee (employee_id)'
+        );
+    }
+
+    const [employeeConstraints] = await connection.query(
+        `SELECT CONSTRAINT_NAME
+         FROM information_schema.TABLE_CONSTRAINTS
+         WHERE TABLE_SCHEMA = ?
+           AND TABLE_NAME = 'dj_clients'
+           AND CONSTRAINT_NAME = 'fk_dj_clients_employee'`,
+        [process.env.MYSQL_DATABASE]
+    );
+    if (!employeeConstraints.length) {
+        await connection.query(
+            `ALTER TABLE dj_clients
+             ADD CONSTRAINT fk_dj_clients_employee
+             FOREIGN KEY (employee_id)
+             REFERENCES dj_employee (employee_id)
+             ON DELETE SET NULL`
+        );
+    }
 }
 
 async function migratePrivilegeSchema(connection) {

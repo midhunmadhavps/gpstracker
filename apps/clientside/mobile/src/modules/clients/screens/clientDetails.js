@@ -58,12 +58,13 @@ export default function ClientDetailsScreen({ clientId, onBack }) {
 			return;
 		}
 
-		const query = client.latitude && client.longitude
-			? `${client.latitude},${client.longitude}`
-			: client.address || client.clientName;
+		const locationUrl = client.locationLink
+			|| (client.latitude && client.longitude
+				? `https://maps.google.com/?q=${client.latitude},${client.longitude}`
+				: `https://maps.google.com/?q=${encodeURIComponent(client.address || client.clientName)}`);
 
 		try {
-			await Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(query)}`);
+			await Linking.openURL(locationUrl);
 		} catch {
 			setMessage('Unable to open the client location.');
 		}

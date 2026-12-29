@@ -120,10 +120,11 @@ async function seedDatabase() {
         ];
 
         for (const client of clients) {
+            const locationLink = `https://maps.google.com/?q=${client[5]},${client[6]}`;
             await pool.execute(
                 `INSERT INTO dj_clients
-                    (client_name, email, phone, company_name, address, latitude, longitude, appointments_count, requests_count, rating, is_active)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (client_name, email, phone, company_name, address, latitude, longitude, location_link, appointments_count, requests_count, rating, is_active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  ON DUPLICATE KEY UPDATE
                     client_name = VALUES(client_name),
                     phone = VALUES(phone),
@@ -131,11 +132,55 @@ async function seedDatabase() {
                     address = VALUES(address),
                     latitude = VALUES(latitude),
                     longitude = VALUES(longitude),
+                    location_link = VALUES(location_link),
                     appointments_count = VALUES(appointments_count),
                     requests_count = VALUES(requests_count),
                     rating = VALUES(rating),
                     is_active = VALUES(is_active)`,
-                client
+                [...client.slice(0, 7), locationLink, ...client.slice(7)]
+            );
+        }
+
+        const [midhunRows] = await pool.execute(
+            `SELECT employee_id FROM dj_employee WHERE email = ? LIMIT 1`,
+            ['midhun@gmail.com']
+        );
+        const [vinayRows] = await pool.execute(
+            `SELECT employee_id FROM dj_employee WHERE email = ? LIMIT 1`,
+            ['vinay@gmail.com']
+        );
+        const midhunId = midhunRows[0]?.employee_id;
+        const vinayId = vinayRows[0]?.employee_id;
+
+        if (midhunId) {
+            await pool.execute(
+                `UPDATE dj_clients
+                 SET employee_id = ?
+                 WHERE email IN (?, ?, ?, ?, ?)`,
+                [
+                    midhunId,
+                    'sarah.johnson@email.com',
+                    'john.davis@email.com',
+                    'emily.martinez@email.com',
+                    'michael.kim@email.com',
+                    'john@example.com',
+                ]
+            );
+        }
+
+        if (vinayId) {
+            await pool.execute(
+                `UPDATE dj_clients
+                 SET employee_id = ?
+                 WHERE email IN (?, ?, ?, ?, ?)`,
+                [
+                    vinayId,
+                    'laura.taylor@email.com',
+                    'david.wilson@email.com',
+                    'sophia.perez@email.com',
+                    'robert.brown@email.com',
+                    'david@example.com',
+                ]
             );
         }
 

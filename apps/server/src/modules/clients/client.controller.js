@@ -11,7 +11,7 @@ function sendError(res, error, next) {
 
 async function getDashboard(req, res, next) {
     try {
-        const dashboard = await clientService.getDashboard();
+        const dashboard = await clientService.getDashboard(req.employee);
         return res.status(200).json({ dashboard });
     } catch (error) {
         return sendError(res, error, next);
@@ -29,7 +29,7 @@ async function listClients(req, res, next) {
             });
         }
 
-        const data = await clientService.listClients(validation.value);
+        const data = await clientService.listClients(validation.value, req.employee);
         return res.status(200).json(data);
     } catch (error) {
         return sendError(res, error, next);
@@ -47,7 +47,7 @@ async function getClient(req, res, next) {
             });
         }
 
-        const client = await clientService.getClientById(validation.value);
+        const client = await clientService.getClientById(validation.value, req.employee);
         return res.status(200).json({ client });
     } catch (error) {
         return sendError(res, error, next);

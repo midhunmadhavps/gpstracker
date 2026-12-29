@@ -9,62 +9,95 @@ const CLIENT_COLUMNS = `
     address,
     latitude,
     longitude,
+    location_link,
     appointments_count,
     requests_count,
     rating,
+    employee_id,
     is_active,
     created_at,
     updated_at
 `;
 
-async function getDashboardStats() {
+function assignmentClause(employeeId) {
+    if (!employeeId) {
+        return { sql: '', params: [] };
+    }
+
+    return {
+        sql: 'employee_id = ?',
+        params: [employeeId],
+    };
+}
+
+function whereSql(parts) {
+    const filters = parts.filter(Boolean);
+    return filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+}
+
+async function getDashboardStats(employeeId = null) {
+    const assignment = assignmentClause(employeeId);
     const [rows] = await pool.execute(
         `SELECT
             COUNT(*) AS total_clients,
             SUM(CASE WHEN is_active = TRUE THEN 1 ELSE 0 END) AS active_clients,
             SUM(CASE WHEN is_active = FALSE THEN 1 ELSE 0 END) AS inactive_clients,
             SUM(CASE WHEN DATE(created_at) = CURDATE() THEN 1 ELSE 0 END) AS added_today
-         FROM dj_clients`
+         FROM dj_clients
+         ${whereSql([assignment.sql])}`,
+        assignment.params
     );
 
     return rows[0];
 }
 
-async function findLatestClient() {
+async function findLatestClient(employeeId = null) {
+    const assignment = assignmentClause(employeeId);
     const [rows] = await pool.execute(
         `SELECT ${CLIENT_COLUMNS}
          FROM dj_clients
+         ${whereSql([assignment.sql])}
          ORDER BY created_at DESC, client_id DESC
-         LIMIT 1`
+         LIMIT 1`,
+        assignment.params
     );
 
     return rows[0] || null;
 }
 
-async function listRecentClients(limit = 5) {
+async function listRecentClients(limit = 5, employeeId = null) {
     const safeLimit = Math.min(Math.max(Number(limit) || 5, 1), 20);
+    const assignment = assignmentClause(employeeId);
     const [rows] = await pool.query(
         `SELECT ${CLIENT_COLUMNS}
          FROM dj_clients
+         ${whereSql([assignment.sql])}
          ORDER BY updated_at DESC, client_id DESC
-         LIMIT ${safeLimit}`
+         LIMIT ${safeLimit}`,
+        assignment.params
     );
 
     return rows;
 }
 
-async function listClients({ search = '', limit = 50, offset = 0 } = {}) {
+async function listClients({ search = '', limit = 50, offset = 0, employeeId = null } = {}) {
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
     const safeOffset = Math.max(Number(offset) || 0, 0);
     const term = String(search || '').trim();
+    const assignment = assignmentClause(employeeId);
 
     if (!term) {
-        const [countRows] = await pool.execute('SELECT COUNT(*) AS total FROM dj_clients');
+        const [countRows] = await pool.execute(
+            `SELECT COUNT(*) AS total FROM dj_clients ${whereSql([assignment.sql])}`,
+            assignment.params
+        );
         const [rows] = await pool.query(
             `SELECT ${CLIENT_COLUMNS}
              FROM dj_clients
+             ${whereSql([assignment.sql])}
              ORDER BY client_name ASC, client_id ASC
-             LIMIT ${safeLimit} OFFSET ${safeOffset}`
+             LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+            assignment.params
         );
 
         return {
@@ -74,25 +107,21 @@ async function listClients({ search = '', limit = 50, offset = 0 } = {}) {
     }
 
     const like = `%${term}%`;
+    const searchSql = `(client_name LIKE ? OR email LIKE ? OR phone LIKE ? OR company_name LIKE ?)`;
+    const params = [...assignment.params, like, like, like, like];
     const [countRows] = await pool.execute(
         `SELECT COUNT(*) AS total
          FROM dj_clients
-         WHERE client_name LIKE ?
-            OR email LIKE ?
-            OR phone LIKE ?
-            OR company_name LIKE ?`,
-        [like, like, like, like]
+         ${whereSql([assignment.sql, searchSql])}`,
+        params
     );
     const [rows] = await pool.query(
         `SELECT ${CLIENT_COLUMNS}
          FROM dj_clients
-         WHERE client_name LIKE ?
-            OR email LIKE ?
-            OR phone LIKE ?
-            OR company_name LIKE ?
+         ${whereSql([assignment.sql, searchSql])}
          ORDER BY client_name ASC, client_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
-        [like, like, like, like]
+        params
     );
 
     return {
@@ -101,13 +130,14 @@ async function listClients({ search = '', limit = 50, offset = 0 } = {}) {
     };
 }
 
-async function findClientById(clientId) {
+async function findClientById(clientId, employeeId = null) {
+    const assignment = assignmentClause(employeeId);
     const [rows] = await pool.execute(
         `SELECT ${CLIENT_COLUMNS}
          FROM dj_clients
-         WHERE client_id = ?
+         ${whereSql(['client_id = ?', assignment.sql])}
          LIMIT 1`,
-        [clientId]
+        [clientId, ...assignment.params]
     );
 
     return rows[0] || null;

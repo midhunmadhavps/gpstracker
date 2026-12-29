@@ -81,15 +81,22 @@ const tableStatements = [
         address TEXT NULL,
         latitude DECIMAL(10, 7) NULL,
         longitude DECIMAL(10, 7) NULL,
+        location_link VARCHAR(500) NULL,
         appointments_count INT UNSIGNED NOT NULL DEFAULT 0,
         requests_count INT UNSIGNED NOT NULL DEFAULT 0,
         rating DECIMAL(3, 2) NULL,
+        employee_id BIGINT UNSIGNED NULL,
         is_active BOOLEAN NOT NULL DEFAULT TRUE,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (client_id),
         UNIQUE KEY uq_dj_clients_email (email),
-        KEY idx_dj_clients_name (client_name)
+        KEY idx_dj_clients_name (client_name),
+        KEY idx_dj_clients_employee (employee_id),
+        CONSTRAINT fk_dj_clients_employee
+            FOREIGN KEY (employee_id)
+            REFERENCES dj_employee (employee_id)
+            ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
     // 7. Admin screens that can be granted as privileges
