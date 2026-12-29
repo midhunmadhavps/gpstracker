@@ -46,6 +46,15 @@ function buildEmployeePassword(name, dob) {
 	return `${normalizedName}${day}${month}${year}`;
 }
 
+function ViewIcon() {
+	return (
+		<svg aria-hidden="true" className="employees-eye-icon" fill="none" viewBox="0 0 24 24">
+			<path d="M1 12.5C2.7 8.1 7 5 12 5s9.3 3.1 11 7.5C21.3 16.9 17 20 12 20S2.7 16.9 1 12.5z" />
+			<circle cx="12" cy="12.5" r="3" />
+		</svg>
+	);
+}
+
 function EyeIcon({ hidden }) {
 	return (
 		<svg aria-hidden="true" className="employees-eye-icon" fill="none" viewBox="0 0 24 24">
@@ -83,6 +92,7 @@ export default function EmployeesScreen({ employee }) {
 	const [editingEmployeeId, setEditingEmployeeId] = useState(null);
 	const [showPassword, setShowPassword] = useState(true);
 	const [form, setForm] = useState(emptyForm);
+	const [viewEmployee, setViewEmployee] = useState(null);
 	const generatedPassword = buildEmployeePassword(form.name, form.dob);
 
 	async function loadEmployees(nextPage = page, nextQuery = query) {
@@ -271,6 +281,50 @@ export default function EmployeesScreen({ employee }) {
 
 	const canShowForm = showForm && ((formMode === 'add' && canAddEmployee) || (formMode === 'edit' && canEditEmployee));
 
+	if (viewEmployee) {
+		const details = [
+			{ label: 'ID number', value: displayValue(viewEmployee.idNumber) },
+			{ label: 'Date of birth', value: formatDob(viewEmployee.dob) },
+			{ label: 'Mail ID', value: displayValue(viewEmployee.email) },
+			{ label: 'Number', value: displayValue(viewEmployee.phone) },
+			{ label: 'Address', value: displayValue(viewEmployee.address) },
+			{ label: 'Category', value: displayValue(viewEmployee.categoryName) },
+		];
+
+		return (
+			<section className="employees-screen">
+				<div className="employees-header">
+					<div>
+						<h2>{viewEmployee.name || 'Employee'}</h2>
+						<p>{viewEmployee.isActive ? 'Active employee' : 'Disabled employee'}</p>
+					</div>
+					<div className="employees-header-actions">
+						<button className="employees-cancel-button" type="button" onClick={() => setViewEmployee(null)}>
+							Back
+						</button>
+					</div>
+				</div>
+
+				<dl className="employees-details">
+					{details.map((item) => (
+						<div key={item.label}>
+							<dt>{item.label}</dt>
+							<dd>{item.value}</dd>
+						</div>
+					))}
+					<div>
+						<dt>Active</dt>
+						<dd>
+							<span className={viewEmployee.isActive ? 'employees-status enable' : 'employees-status disable'}>
+								{viewEmployee.isActive ? 'Enable' : 'Disable'}
+							</span>
+						</dd>
+					</div>
+				</dl>
+			</section>
+		);
+	}
+
 	return (
 		<section className="employees-screen">
 			<div className="employees-header">
@@ -313,6 +367,7 @@ export default function EmployeesScreen({ employee }) {
 								<th>Address</th>
 								<th>Category</th>
 								<th>Active</th>
+								<th>View</th>
 								{canEditEmployee ? <th>Edit</th> : null}
 							</tr>
 						</thead>
@@ -332,6 +387,16 @@ export default function EmployeesScreen({ employee }) {
 										<span className={item.isActive ? 'employees-status enable' : 'employees-status disable'}>
 											{item.isActive ? 'Enable' : 'Disable'}
 										</span>
+									</td>
+									<td>
+										<button
+											aria-label={`View ${item.name || 'employee'}`}
+											className="employees-view-button"
+											type="button"
+											onClick={() => setViewEmployee(item)}
+										>
+											<ViewIcon />
+										</button>
 									</td>
 									{canEditEmployee ? (
 										<td>
