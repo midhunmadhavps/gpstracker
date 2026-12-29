@@ -44,7 +44,9 @@ function buildCookieHeader() {
 async function request(path, options = {}, allowRefresh = true) {
 	const headers = {
 		'X-Client-App': 'mobile',
-		...(options.body ? { 'Content-Type': 'application/json' } : {}),
+		...(options.body && !(options.body instanceof FormData)
+			? { 'Content-Type': 'application/json' }
+			: {}),
 		...(options.headers || {}),
 	};
 
@@ -93,6 +95,6 @@ export default {
 	post: (path, body) =>
 		request(path, {
 			method: 'POST',
-			body: body ? JSON.stringify(body) : undefined,
+			body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
 		}),
 };

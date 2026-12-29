@@ -130,6 +130,57 @@ async function listClients({ search = '', limit = 50, offset = 0, employeeId = n
     };
 }
 
+async function findOpenVisit(employeeId, clientId) {
+    const [rows] = await pool.execute(
+        `SELECT visit_id, employee_id, client_id, start_time, end_time, visit_proof, latitude, longitude
+         FROM dj_clients_visit_history
+         WHERE employee_id = ?
+           AND client_id = ?
+           AND end_time IS NULL
+         ORDER BY start_time DESC, visit_id DESC
+         LIMIT 1`,
+        [employeeId, clientId]
+    );
+
+    return rows[0] || null;
+}
+
+async function startVisit({ employeeId, clientId }) {
+    const [result] = await pool.execute(
+        `INSERT INTO dj_clients_visit_history (employee_id, client_id, start_time)
+         VALUES (?, ?, NOW())`,
+        [employeeId, clientId]
+    );
+
+    return result.insertId;
+}
+
+async function endVisit({ employeeId, clientId, visitProof }) {
+    const [result] = await pool.execute(
+        `UPDATE dj_clients_visit_history
+         SET end_time = NOW(),
+             visit_proof = ?
+         WHERE employee_id = ?
+           AND client_id = ?
+           AND end_time IS NULL`,
+        [visitProof, employeeId, clientId]
+    );
+
+    return result.affectedRows;
+}
+
+async function findVisitById(visitId) {
+    const [rows] = await pool.execute(
+        `SELECT visit_id, employee_id, client_id, start_time, end_time, visit_proof, latitude, longitude
+         FROM dj_clients_visit_history
+         WHERE visit_id = ?
+         LIMIT 1`,
+        [visitId]
+    );
+
+    return rows[0] || null;
+}
+
 async function findClientById(clientId, employeeId = null) {
     const assignment = assignmentClause(employeeId);
     const [rows] = await pool.execute(
@@ -149,4 +200,8 @@ module.exports = {
     listRecentClients,
     listClients,
     findClientById,
+    findOpenVisit,
+    startVisit,
+    endVisit,
+    findVisitById,
 };

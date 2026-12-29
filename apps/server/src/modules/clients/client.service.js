@@ -6,6 +6,23 @@ function httpError(message, statusCode) {
     return error;
 }
 
+function toPublicVisit(row) {
+    if (!row) {
+        return null;
+    }
+
+    return {
+        visitId: Number(row.visit_id),
+        employeeId: Number(row.employee_id),
+        clientId: Number(row.client_id),
+        startTime: row.start_time,
+        endTime: row.end_time || null,
+        visitProof: row.visit_proof || null,
+        latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
+        longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
+    };
+}
+
 function toPublicClient(row) {
     if (!row) {
         return null;
@@ -101,6 +118,12 @@ async function listClients(query, employee) {
     };
 }
 
+function assertVisitEmployee(employee, employeeId) {
+    if (Number(employee?.employeeId) !== Number(employeeId)) {
+        throw httpError('Employee id does not match the signed-in employee.', 403);
+    }
+}
+
 async function getClientById(clientId, employee) {
     const client = await clientModel.findClientById(clientId, getAssignedEmployeeId(employee));
 
@@ -108,11 +131,54 @@ async function getClientById(clientId, employee) {
         throw httpError('Client not found.', 404);
     }
 
-    return toPublicClient(client);
+    const publicClient = toPublicClient(client);
+    const openVisit = await clientModel.findOpenVisit(employee.employeeId, clientId);
+
+    return {
+        ...publicClient,
+        activeVisit: toPublicVisit(openVisit),
+    };
+}
+
+async function startClientVisit(clientId, employeeId, employee) {
+    assertVisitEmployee(employee, employeeId);
+    await getClientById(clientId, employee);
+
+    const openVisit = await clientModel.findOpenVisit(employeeId, clientId);
+    if (openVisit) {
+        throw httpError('A visit is already in progress for this client.', 409);
+    }
+
+    const visitId = await clientModel.startVisit({
+        employeeId,
+        clientId,
+    });
+
+    return toPublicVisit(await clientModel.findVisitById(visitId));
+}
+
+async function endClientVisit(clientId, employeeId, employee, visitProof) {
+    assertVisitEmployee(employee, employeeId);
+    await getClientById(clientId, employee);
+
+    const openVisit = await clientModel.findOpenVisit(employeeId, clientId);
+    if (!openVisit) {
+        throw httpError('No active visit found for this client.', 404);
+    }
+
+    await clientModel.endVisit({
+        employeeId,
+        clientId,
+        visitProof,
+    });
+
+    return toPublicVisit(await clientModel.findVisitById(openVisit.visit_id));
 }
 
 module.exports = {
     getDashboard,
     listClients,
     getClientById,
+    startClientVisit,
+    endClientVisit,
 };

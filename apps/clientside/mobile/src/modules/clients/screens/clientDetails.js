@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
 	ActivityIndicator,
+	Image,
 	Linking,
+	Platform,
 	Pressable,
 	SafeAreaView,
 	ScrollView,
@@ -9,8 +11,26 @@ import {
 	Text,
 	View,
 } from 'react-native';
-import { getClientDetails } from '../api/clients.api';
+import * as ImagePicker from 'expo-image-picker';
+import { endClientVisit, getClientDetails, startClientVisit } from '../api/clients.api';
 import { formatJoinedOn, getInitials } from '../clients.service';
+
+async function toVisitProofFile(asset) {
+	const fileName = asset.fileName || `visit-proof.${asset.mimeType === 'image/png' ? 'png' : 'jpg'}`;
+	const mimeType = asset.mimeType || 'image/jpeg';
+
+	if (Platform.OS === 'web') {
+		const response = await fetch(asset.uri);
+		const blob = await response.blob();
+		return new File([blob], fileName, { type: blob.type || mimeType });
+	}
+
+	return {
+		uri: asset.uri,
+		name: fileName,
+		type: mimeType,
+	};
+}
 
 function InfoRow({ label, value, valueColor }) {
 	return (
@@ -22,10 +42,13 @@ function InfoRow({ label, value, valueColor }) {
 	);
 }
 
-export default function ClientDetailsScreen({ clientId, onBack }) {
+export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 	const [client, setClient] = useState(null);
 	const [message, setMessage] = useState('');
 	const [isLoading, setIsLoading] = useState(true);
+	const [visitProofAsset, setVisitProofAsset] = useState(null);
+	const [isVisitBusy, setIsVisitBusy] = useState(false);
+	const isVisitActive = Boolean(client?.activeVisit);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -53,7 +76,7 @@ export default function ClientDetailsScreen({ clientId, onBack }) {
 		};
 	}, [clientId]);
 
-	const handleVisit = async () => {
+	const openClientLocation = async () => {
 		if (!client) {
 			return;
 		}
@@ -67,6 +90,82 @@ export default function ClientDetailsScreen({ clientId, onBack }) {
 			await Linking.openURL(locationUrl);
 		} catch {
 			setMessage('Unable to open the client location.');
+		}
+	};
+
+	const handleStartVisit = async () => {
+		if (!client || isVisitBusy) {
+			return;
+		}
+
+		if (!employeeId) {
+			setMessage('Employee id is required to start a visit.');
+			return;
+		}
+
+		setIsVisitBusy(true);
+		setMessage('');
+
+		try {
+			const data = await startClientVisit(client.clientId, employeeId);
+			setClient((current) => ({ ...current, activeVisit: data.visit }));
+			setVisitProofAsset(null);
+			await openClientLocation();
+		} catch (error) {
+			setMessage(error.message || 'Unable to start the visit.');
+		} finally {
+			setIsVisitBusy(false);
+		}
+	};
+
+	const handlePickVisitProof = async () => {
+		const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+		if (!permission.granted) {
+			setMessage('Photo library permission is required to upload visit proof.');
+			return;
+		}
+
+		const result = await ImagePicker.launchImageLibraryAsync({
+			mediaTypes: ['images'],
+			quality: 0.8,
+		});
+
+		if (result.canceled || !result.assets?.[0]) {
+			return;
+		}
+
+		setVisitProofAsset(result.assets[0]);
+		setMessage('');
+	};
+
+	const handleEndVisit = async () => {
+		if (!client || isVisitBusy) {
+			return;
+		}
+
+		if (!employeeId) {
+			setMessage('Employee id is required to end a visit.');
+			return;
+		}
+
+		if (!visitProofAsset) {
+			setMessage('Upload a visit proof image to end the visit.');
+			return;
+		}
+
+		setIsVisitBusy(true);
+		setMessage('');
+
+		try {
+			const visitProofFile = await toVisitProofFile(visitProofAsset);
+			await endClientVisit(client.clientId, employeeId, visitProofFile);
+			setClient((current) => ({ ...current, activeVisit: null }));
+			setVisitProofAsset(null);
+			setMessage('Visit ended.');
+		} catch (error) {
+			setMessage(error.message || 'Unable to end the visit.');
+		} finally {
+			setIsVisitBusy(false);
 		}
 	};
 
@@ -131,8 +230,51 @@ export default function ClientDetailsScreen({ clientId, onBack }) {
 						<Text style={styles.chevron}>›</Text>
 					</Pressable>
 
-					<Pressable accessibilityRole="button" style={styles.visitButton} onPress={handleVisit}>
-						<Text style={styles.visitText}>Visit Client</Text>
+					{isVisitActive ? (
+						<View style={styles.proofBox}>
+							<Text style={styles.proofLabel}>Visit proof</Text>
+							<Pressable
+								accessibilityRole="button"
+								style={styles.uploadButton}
+								onPress={handlePickVisitProof}
+							>
+								<Text style={styles.uploadText}>
+									{visitProofAsset ? 'Change image' : 'Upload image'}
+								</Text>
+							</Pressable>
+							{visitProofAsset ? (
+								<Image
+									accessibilityLabel="Visit proof preview"
+									source={{ uri: visitProofAsset.uri }}
+									style={styles.proofPreview}
+								/>
+							) : (
+								<View style={styles.previewPlaceholder}>
+									<Text style={styles.previewPlaceholderText}>Image preview</Text>
+								</View>
+							)}
+						</View>
+					) : null}
+
+					<Pressable
+						accessibilityRole="button"
+						disabled={isVisitBusy || isVisitActive}
+						style={[styles.visitButton, (isVisitBusy || isVisitActive) && styles.disabled]}
+						onPress={handleStartVisit}
+					>
+						<Text style={styles.visitText}>
+							{isVisitBusy && !isVisitActive ? 'Starting...' : 'Start Visit'}
+						</Text>
+					</Pressable>
+					<Pressable
+						accessibilityRole="button"
+						disabled={isVisitBusy || !isVisitActive}
+						style={[styles.endVisitButton, (isVisitBusy || !isVisitActive) && styles.disabled]}
+						onPress={handleEndVisit}
+					>
+						<Text style={styles.endVisitText}>
+							{isVisitBusy && isVisitActive ? 'Ending...' : 'End Visit'}
+						</Text>
 					</Pressable>
 				</ScrollView>
 			) : null}
@@ -285,6 +427,52 @@ const styles = StyleSheet.create({
 		color: '#94A3B8',
 		fontSize: 20,
 	},
+	proofBox: {
+		marginTop: 8,
+		marginBottom: 4,
+	},
+	proofLabel: {
+		color: '#0F172A',
+		fontSize: 14,
+		fontWeight: '700',
+		marginBottom: 8,
+	},
+	uploadButton: {
+		height: 48,
+		borderRadius: 12,
+		borderWidth: 1,
+		borderColor: '#1D4ED8',
+		backgroundColor: '#EFF6FF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	uploadText: {
+		color: '#1D4ED8',
+		fontSize: 15,
+		fontWeight: '700',
+	},
+	proofPreview: {
+		marginTop: 12,
+		width: '100%',
+		height: 180,
+		borderRadius: 12,
+		backgroundColor: '#E2E8F0',
+	},
+	previewPlaceholder: {
+		marginTop: 12,
+		height: 180,
+		borderRadius: 12,
+		borderWidth: 1,
+		borderColor: '#CBD5E1',
+		borderStyle: 'dashed',
+		backgroundColor: '#FFFFFF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	previewPlaceholderText: {
+		color: '#94A3B8',
+		fontSize: 14,
+	},
 	visitButton: {
 		marginTop: 10,
 		height: 52,
@@ -297,5 +485,21 @@ const styles = StyleSheet.create({
 		color: '#FFFFFF',
 		fontSize: 16,
 		fontWeight: '700',
+	},
+	endVisitButton: {
+		marginTop: 10,
+		height: 52,
+		borderRadius: 16,
+		backgroundColor: '#0F172A',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	endVisitText: {
+		color: '#FFFFFF',
+		fontSize: 16,
+		fontWeight: '700',
+	},
+	disabled: {
+		opacity: 0.55,
 	},
 });

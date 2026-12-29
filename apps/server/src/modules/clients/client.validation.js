@@ -22,6 +22,22 @@ function validateClientId(clientId) {
     };
 }
 
+function validateEmployeeId(employeeId) {
+    const parsed = parsePositiveInt(employeeId);
+
+    if (!parsed) {
+        return {
+            isValid: false,
+            errors: { employeeId: 'Employee id must be a positive integer.' },
+        };
+    }
+
+    return {
+        isValid: true,
+        value: parsed,
+    };
+}
+
 function validateListQuery(query = {}) {
     const search = String(query.search || query.q || '').trim();
     const limit = query.limit === undefined ? 50 : Number(query.limit);
@@ -51,7 +67,23 @@ function validateListQuery(query = {}) {
     };
 }
 
+function validateVisitProof(file) {
+    if (!file) {
+        return {
+            isValid: false,
+            errors: { visitProof: 'Visit proof image is required to end a visit.' },
+        };
+    }
+
+    return {
+        isValid: true,
+        value: file,
+    };
+}
+
 module.exports = {
     validateClientId,
+    validateEmployeeId,
     validateListQuery,
+    validateVisitProof,
 };

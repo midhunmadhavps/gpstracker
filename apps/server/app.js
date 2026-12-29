@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const authRoutes = require("./src/modules/authentication/auth.routes");
 const privilegeRoutes = require("./src/modules/privileges/privilege.routes");
 const clientRoutes = require("./src/modules/clients/client.routes");
@@ -21,6 +22,7 @@ app.use(cors({
     allowedHeaders: ['Content-Type', 'X-Client-App'],
 }));
 app.use(express.json());
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 
 // Test API

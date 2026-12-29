@@ -1,6 +1,7 @@
 const express = require('express');
 const clientController = require('./client.controller');
 const { authenticateToken } = require('../authentication/auth.middleware');
+const { uploadVisitProof } = require('./visitProof.upload');
 
 const router = express.Router();
 
@@ -22,6 +23,8 @@ router.use(authenticateToken);
 
 router.get('/dashboard', clientController.getDashboard);
 router.get('/', clientController.listClients);
+router.post('/:clientId/visits/start', clientController.startVisit);
+router.post('/:clientId/visits/end', uploadVisitProof, clientController.endVisit);
 router.get('/:clientId', clientController.getClient);
 
 module.exports = router;

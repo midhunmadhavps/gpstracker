@@ -99,6 +99,32 @@ const tableStatements = [
             ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+    // 6b. Client visit history
+    `CREATE TABLE IF NOT EXISTS dj_clients_visit_history (
+        visit_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        employee_id BIGINT UNSIGNED NOT NULL,
+        client_id BIGINT UNSIGNED NOT NULL,
+        start_time DATETIME NOT NULL,
+        end_time DATETIME NULL,
+        visit_proof TEXT NULL,
+        latitude DECIMAL(10, 7) NULL,
+        longitude DECIMAL(10, 7) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (visit_id),
+        KEY idx_dj_clients_visit_employee (employee_id),
+        KEY idx_dj_clients_visit_client (client_id),
+        KEY idx_dj_clients_visit_open (employee_id, client_id, end_time),
+        CONSTRAINT fk_dj_clients_visit_employee
+            FOREIGN KEY (employee_id)
+            REFERENCES dj_employee (employee_id)
+            ON DELETE CASCADE,
+        CONSTRAINT fk_dj_clients_visit_client
+            FOREIGN KEY (client_id)
+            REFERENCES dj_clients (client_id)
+            ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
     // 7. Admin screens that can be granted as privileges
     `CREATE TABLE IF NOT EXISTS dj_admin_screen (
         screen_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

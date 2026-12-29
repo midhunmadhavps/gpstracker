@@ -196,6 +196,9 @@ async function migrateClientSchema(connection) {
              ON DELETE SET NULL`
         );
     }
+
+    await addColumn(connection, 'dj_clients_visit_history', 'latitude', 'DECIMAL(10, 7) NULL AFTER visit_proof');
+    await addColumn(connection, 'dj_clients_visit_history', 'longitude', 'DECIMAL(10, 7) NULL AFTER latitude');
 }
 
 async function migratePrivilegeSchema(connection) {

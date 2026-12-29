@@ -1,5 +1,6 @@
 const clientService = require('./client.service');
-const { validateClientId, validateListQuery } = require('./client.validation');
+const { validateClientId, validateEmployeeId, validateListQuery, validateVisitProof } = require('./client.validation');
+const { toVisitProofPath } = require('./visitProof.upload');
 
 function sendError(res, error, next) {
     if (error.statusCode) {
@@ -54,8 +55,71 @@ async function getClient(req, res, next) {
     }
 }
 
+async function startVisit(req, res, next) {
+    try {
+        const clientValidation = validateClientId(req.params.clientId);
+        const employeeValidation = validateEmployeeId(req.body?.employeeId);
+
+        if (!clientValidation.isValid || !employeeValidation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: {
+                    ...clientValidation.errors,
+                    ...employeeValidation.errors,
+                },
+            });
+        }
+
+        const visit = await clientService.startClientVisit(
+            clientValidation.value,
+            employeeValidation.value,
+            req.employee
+        );
+        return res.status(201).json({
+            message: 'Visit started.',
+            visit,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function endVisit(req, res, next) {
+    try {
+        const clientValidation = validateClientId(req.params.clientId);
+        const employeeValidation = validateEmployeeId(req.body?.employeeId);
+        const proofValidation = validateVisitProof(req.file);
+
+        if (!clientValidation.isValid || !employeeValidation.isValid || !proofValidation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: {
+                    ...clientValidation.errors,
+                    ...employeeValidation.errors,
+                    ...proofValidation.errors,
+                },
+            });
+        }
+
+        const visit = await clientService.endClientVisit(
+            clientValidation.value,
+            employeeValidation.value,
+            req.employee,
+            toVisitProofPath(proofValidation.value)
+        );
+        return res.status(200).json({
+            message: 'Visit ended.',
+            visit,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 module.exports = {
     getDashboard,
     listClients,
     getClient,
+    startVisit,
+    endVisit,
 };

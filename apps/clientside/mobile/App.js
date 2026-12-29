@@ -84,6 +84,7 @@ export default function App() {
 			{screen === 'app' && selectedClientId ? (
 				<ClientDetailsScreen
 					clientId={selectedClientId}
+					employeeId={employee?.employeeId}
 					onBack={() => setSelectedClientId(null)}
 				/>
 			) : null}

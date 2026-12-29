@@ -14,3 +14,14 @@ export function getClients(search = '') {
 export function getClientDetails(clientId) {
 	return api.get(`/api/clients/${clientId}`);
 }
+
+export function startClientVisit(clientId, employeeId) {
+	return api.post(`/api/clients/${clientId}/visits/start`, { employeeId });
+}
+
+export function endClientVisit(clientId, employeeId, visitProofFile) {
+	const formData = new FormData();
+	formData.append('employeeId', String(employeeId));
+	formData.append('visitProof', visitProofFile);
+	return api.post(`/api/clients/${clientId}/visits/end`, formData);
+}

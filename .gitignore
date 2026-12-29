@@ -1,4 +1,6 @@
 apps/server/node_modules
 apps/server/.env.local
+apps/server/uploads/visit-proofs/*
+!apps/server/uploads/visit-proofs/.gitkeep
 apps/clientside/mobile/node_modules
 apps/clientside/web/node_modules
