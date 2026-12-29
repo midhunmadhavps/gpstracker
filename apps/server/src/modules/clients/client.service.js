@@ -132,17 +132,29 @@ async function getClientById(clientId, employee) {
     }
 
     const publicClient = toPublicClient(client);
-    const openVisit = await clientModel.findOpenVisit(employee.employeeId, clientId);
+    const [openVisit, completedVisit] = await Promise.all([
+        clientModel.findOpenVisit(employee.employeeId, clientId),
+        clientModel.findCompletedVisit(employee.employeeId, clientId),
+    ]);
 
     return {
         ...publicClient,
         activeVisit: toPublicVisit(openVisit),
+        hasCompletedVisit: Boolean(completedVisit),
     };
 }
 
-async function startClientVisit(clientId, employeeId, employee) {
+async function startClientVisit(clientId, employeeId, employee, location = {}) {
     assertVisitEmployee(employee, employeeId);
     await getClientById(clientId, employee);
+
+    const completedVisit = await clientModel.findCompletedVisit(employeeId, clientId);
+    if (completedVisit) {
+        throw httpError(
+            'You already visited this client. If you need to visit once more, contact your Manager.',
+            409
+        );
+    }
 
     const openVisit = await clientModel.findOpenVisit(employeeId, clientId);
     if (openVisit) {
@@ -152,6 +164,8 @@ async function startClientVisit(clientId, employeeId, employee) {
     const visitId = await clientModel.startVisit({
         employeeId,
         clientId,
+        latitude: location.latitude,
+        longitude: location.longitude,
     });
 
     return toPublicVisit(await clientModel.findVisitById(visitId));

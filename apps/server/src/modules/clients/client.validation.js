@@ -67,6 +67,38 @@ function validateListQuery(query = {}) {
     };
 }
 
+function parseCoordinate(value) {
+    if (value === undefined || value === null || value === '') {
+        return null;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function validateVisitLocation(body = {}) {
+    const latitude = parseCoordinate(body.latitude);
+    const longitude = parseCoordinate(body.longitude);
+    const errors = {};
+
+    if (latitude === null || latitude < -90 || latitude > 90) {
+        errors.latitude = 'Latitude is required to start a visit.';
+    }
+
+    if (longitude === null || longitude < -180 || longitude > 180) {
+        errors.longitude = 'Longitude is required to start a visit.';
+    }
+
+    return {
+        isValid: Object.keys(errors).length === 0,
+        errors,
+        value: {
+            latitude,
+            longitude,
+        },
+    };
+}
+
 function validateVisitProof(file) {
     if (!file) {
         return {
@@ -85,5 +117,6 @@ module.exports = {
     validateClientId,
     validateEmployeeId,
     validateListQuery,
+    validateVisitLocation,
     validateVisitProof,
 };

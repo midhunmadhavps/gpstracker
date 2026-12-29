@@ -145,11 +145,26 @@ async function findOpenVisit(employeeId, clientId) {
     return rows[0] || null;
 }
 
-async function startVisit({ employeeId, clientId }) {
-    const [result] = await pool.execute(
-        `INSERT INTO dj_clients_visit_history (employee_id, client_id, start_time)
-         VALUES (?, ?, NOW())`,
+async function findCompletedVisit(employeeId, clientId) {
+    const [rows] = await pool.execute(
+        `SELECT visit_id, employee_id, client_id, start_time, end_time, visit_proof, latitude, longitude
+         FROM dj_clients_visit_history
+         WHERE employee_id = ?
+           AND client_id = ?
+           AND end_time IS NOT NULL
+         ORDER BY end_time DESC, visit_id DESC
+         LIMIT 1`,
         [employeeId, clientId]
+    );
+
+    return rows[0] || null;
+}
+
+async function startVisit({ employeeId, clientId, latitude, longitude }) {
+    const [result] = await pool.execute(
+        `INSERT INTO dj_clients_visit_history (employee_id, client_id, start_time, latitude, longitude)
+         VALUES (?, ?, NOW(), ?, ?)`,
+        [employeeId, clientId, latitude, longitude]
     );
 
     return result.insertId;
@@ -201,6 +216,7 @@ module.exports = {
     listClients,
     findClientById,
     findOpenVisit,
+    findCompletedVisit,
     startVisit,
     endVisit,
     findVisitById,

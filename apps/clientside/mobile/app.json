@@ -26,6 +26,12 @@
         {
           "photosPermission": "Allow DJ SOLUTIONS to access photos for visit proof."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow DJ SOLUTIONS to use your location when starting a client visit."
+        }
       ]
     ]
   }

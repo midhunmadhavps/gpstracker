@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { getCurrentEmployee, logoutUser } from './src/modules/auth/api/auth.api';
+import { requestEmployeeLocationAccess } from './src/modules/clients/location.service';
 import LoginScreen from './src/modules/auth/screens/LoginScreen';
 import WelcomeScreen from './src/modules/auth/screens/WelcomeScreen';
 import BottomNav from './src/modules/clients/components/BottomNav';
@@ -29,6 +30,7 @@ export default function App() {
 					setEmployee(data.employee);
 					setTab('dashboard');
 					setScreen('app');
+					requestEmployeeLocationAccess().catch(() => {});
 					return;
 				}
 

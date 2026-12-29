@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { loginUser } from '../api/auth.api';
+import { requestEmployeeLocationAccess } from '../../clients/location.service';
 import AuthInput from './AuthInput';
 
 export default function LoginForm({ onSuccess }) {
@@ -27,6 +28,11 @@ export default function LoginForm({ onSuccess }) {
 		try {
 			const data = await loginUser(email.trim(), password, rememberMe);
 			setPassword('');
+			try {
+				await requestEmployeeLocationAccess();
+			} catch {
+				// Visit start will ask again if location is still unavailable.
+			}
 			onSuccess?.(data.employee);
 		} catch (error) {
 			setMessage(error.message || 'Unable to sign in. Try again.');

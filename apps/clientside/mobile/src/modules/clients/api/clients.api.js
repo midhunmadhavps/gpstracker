@@ -15,8 +15,12 @@ export function getClientDetails(clientId) {
 	return api.get(`/api/clients/${clientId}`);
 }
 
-export function startClientVisit(clientId, employeeId) {
-	return api.post(`/api/clients/${clientId}/visits/start`, { employeeId });
+export function startClientVisit(clientId, employeeId, location) {
+	return api.post(`/api/clients/${clientId}/visits/start`, {
+		employeeId,
+		latitude: location.latitude,
+		longitude: location.longitude,
+	});
 }
 
 export function endClientVisit(clientId, employeeId, visitProofFile) {

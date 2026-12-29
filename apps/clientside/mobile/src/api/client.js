@@ -77,7 +77,8 @@ async function request(path, options = {}, allowRefresh = true) {
 	}
 
 	if (!response.ok) {
-		const error = new Error(data.message || 'Request failed.');
+		const firstError = data.errors ? Object.values(data.errors)[0] : null;
+		const error = new Error(firstError || data.message || 'Request failed.');
 		error.status = response.status;
 		throw error;
 	}

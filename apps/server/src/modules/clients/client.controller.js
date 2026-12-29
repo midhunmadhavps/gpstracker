@@ -1,5 +1,5 @@
 const clientService = require('./client.service');
-const { validateClientId, validateEmployeeId, validateListQuery, validateVisitProof } = require('./client.validation');
+const { validateClientId, validateEmployeeId, validateListQuery, validateVisitLocation, validateVisitProof } = require('./client.validation');
 const { toVisitProofPath } = require('./visitProof.upload');
 
 function sendError(res, error, next) {
@@ -59,13 +59,15 @@ async function startVisit(req, res, next) {
     try {
         const clientValidation = validateClientId(req.params.clientId);
         const employeeValidation = validateEmployeeId(req.body?.employeeId);
+        const locationValidation = validateVisitLocation(req.body);
 
-        if (!clientValidation.isValid || !employeeValidation.isValid) {
+        if (!clientValidation.isValid || !employeeValidation.isValid || !locationValidation.isValid) {
             return res.status(400).json({
                 message: 'Validation failed.',
                 errors: {
                     ...clientValidation.errors,
                     ...employeeValidation.errors,
+                    ...locationValidation.errors,
                 },
             });
         }
@@ -73,7 +75,8 @@ async function startVisit(req, res, next) {
         const visit = await clientService.startClientVisit(
             clientValidation.value,
             employeeValidation.value,
-            req.employee
+            req.employee,
+            locationValidation.value
         );
         return res.status(201).json({
             message: 'Visit started.',

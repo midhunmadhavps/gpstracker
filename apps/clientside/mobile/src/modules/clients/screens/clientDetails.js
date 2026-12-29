@@ -3,6 +3,7 @@ import {
 	ActivityIndicator,
 	Image,
 	Linking,
+	Modal,
 	Platform,
 	Pressable,
 	SafeAreaView,
@@ -14,6 +15,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { endClientVisit, getClientDetails, startClientVisit } from '../api/clients.api';
 import { formatJoinedOn, getInitials } from '../clients.service';
+import { getEmployeeLocation } from '../location.service';
 
 async function toVisitProofFile(asset) {
 	const fileName = asset.fileName || `visit-proof.${asset.mimeType === 'image/png' ? 'png' : 'jpg'}`;
@@ -32,6 +34,9 @@ async function toVisitProofFile(asset) {
 	};
 }
 
+const ALREADY_VISITED_MESSAGE =
+	'You already visited this client. If you need to visit once more, contact your Manager.';
+
 function InfoRow({ label, value, valueColor }) {
 	return (
 		<View style={styles.infoRow}>
@@ -44,11 +49,16 @@ function InfoRow({ label, value, valueColor }) {
 
 export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 	const [client, setClient] = useState(null);
-	const [message, setMessage] = useState('');
 	const [isLoading, setIsLoading] = useState(true);
 	const [visitProofAsset, setVisitProofAsset] = useState(null);
 	const [isVisitBusy, setIsVisitBusy] = useState(false);
+	const [confirmAction, setConfirmAction] = useState(null);
+	const [popup, setPopup] = useState(null);
 	const isVisitActive = Boolean(client?.activeVisit);
+
+	const showPopup = (title, message) => {
+		setPopup({ title, message });
+	};
 
 	useEffect(() => {
 		let isMounted = true;
@@ -57,12 +67,12 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 			.then((data) => {
 				if (isMounted) {
 					setClient(data.client);
-					setMessage('');
+					setPopup(null);
 				}
 			})
 			.catch((error) => {
 				if (isMounted) {
-					setMessage(error.message || 'Unable to load client details.');
+					showPopup('Unable to load', error.message || 'Unable to load client details.');
 				}
 			})
 			.finally(() => {
@@ -89,8 +99,26 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 		try {
 			await Linking.openURL(locationUrl);
 		} catch {
-			setMessage('Unable to open the client location.');
+			showPopup('Location', 'Unable to open the client location.');
 		}
+	};
+
+	const requestStartVisit = () => {
+		if (!client || isVisitBusy) {
+			return;
+		}
+
+		if (!employeeId) {
+			showPopup('Validation', 'Employee id is required to start a visit.');
+			return;
+		}
+
+		if (client.hasCompletedVisit) {
+			showPopup('Already visited', ALREADY_VISITED_MESSAGE);
+			return;
+		}
+
+		setConfirmAction('start');
 	};
 
 	const handleStartVisit = async () => {
@@ -98,21 +126,17 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 			return;
 		}
 
-		if (!employeeId) {
-			setMessage('Employee id is required to start a visit.');
-			return;
-		}
-
+		setConfirmAction(null);
 		setIsVisitBusy(true);
-		setMessage('');
 
 		try {
-			const data = await startClientVisit(client.clientId, employeeId);
+			const location = await getEmployeeLocation();
+			const data = await startClientVisit(client.clientId, employeeId, location);
 			setClient((current) => ({ ...current, activeVisit: data.visit }));
 			setVisitProofAsset(null);
 			await openClientLocation();
 		} catch (error) {
-			setMessage(error.message || 'Unable to start the visit.');
+			showPopup('Unable to start visit', error.message || 'Unable to start the visit.');
 		} finally {
 			setIsVisitBusy(false);
 		}
@@ -121,7 +145,7 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 	const handlePickVisitProof = async () => {
 		const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 		if (!permission.granted) {
-			setMessage('Photo library permission is required to upload visit proof.');
+			showPopup('Validation', 'Photo library permission is required to upload visit proof.');
 			return;
 		}
 
@@ -135,7 +159,24 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 		}
 
 		setVisitProofAsset(result.assets[0]);
-		setMessage('');
+	};
+
+	const requestEndVisit = () => {
+		if (!client || isVisitBusy) {
+			return;
+		}
+
+		if (!employeeId) {
+			showPopup('Validation', 'Employee id is required to end a visit.');
+			return;
+		}
+
+		if (!visitProofAsset) {
+			showPopup('Validation', 'Upload a visit proof image to end the visit.');
+			return;
+		}
+
+		setConfirmAction('end');
 	};
 
 	const handleEndVisit = async () => {
@@ -143,27 +184,21 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 			return;
 		}
 
-		if (!employeeId) {
-			setMessage('Employee id is required to end a visit.');
-			return;
-		}
-
-		if (!visitProofAsset) {
-			setMessage('Upload a visit proof image to end the visit.');
-			return;
-		}
-
+		setConfirmAction(null);
 		setIsVisitBusy(true);
-		setMessage('');
 
 		try {
 			const visitProofFile = await toVisitProofFile(visitProofAsset);
 			await endClientVisit(client.clientId, employeeId, visitProofFile);
-			setClient((current) => ({ ...current, activeVisit: null }));
+			setClient((current) => ({
+				...current,
+				activeVisit: null,
+				hasCompletedVisit: true,
+			}));
 			setVisitProofAsset(null);
-			setMessage('Visit ended.');
+			showPopup('Visit ended', 'Visit ended successfully.');
 		} catch (error) {
-			setMessage(error.message || 'Unable to end the visit.');
+			showPopup('Unable to end visit', error.message || 'Unable to end the visit.');
 		} finally {
 			setIsVisitBusy(false);
 		}
@@ -180,7 +215,6 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 			</View>
 
 			{isLoading ? <ActivityIndicator color="#1D4ED8" style={styles.loader} /> : null}
-			{message ? <Text style={styles.message}>{message}</Text> : null}
 
 			{client ? (
 				<ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -260,7 +294,7 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 						accessibilityRole="button"
 						disabled={isVisitBusy || isVisitActive}
 						style={[styles.visitButton, (isVisitBusy || isVisitActive) && styles.disabled]}
-						onPress={handleStartVisit}
+						onPress={requestStartVisit}
 					>
 						<Text style={styles.visitText}>
 							{isVisitBusy && !isVisitActive ? 'Starting...' : 'Start Visit'}
@@ -270,7 +304,7 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 						accessibilityRole="button"
 						disabled={isVisitBusy || !isVisitActive}
 						style={[styles.endVisitButton, (isVisitBusy || !isVisitActive) && styles.disabled]}
-						onPress={handleEndVisit}
+						onPress={requestEndVisit}
 					>
 						<Text style={styles.endVisitText}>
 							{isVisitBusy && isVisitActive ? 'Ending...' : 'End Visit'}
@@ -278,6 +312,67 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 					</Pressable>
 				</ScrollView>
 			) : null}
+
+			<Modal
+				animationType="fade"
+				transparent
+				visible={Boolean(confirmAction)}
+				onRequestClose={() => setConfirmAction(null)}
+			>
+				<View style={styles.confirmOverlay}>
+					<View style={styles.confirmBox}>
+						<Text style={styles.confirmTitle}>
+							{confirmAction === 'end' ? 'End visit?' : 'Start visit?'}
+						</Text>
+						<Text style={styles.confirmText}>
+							{confirmAction === 'end'
+								? `End the visit for ${client?.clientName || 'this client'} and save the visit proof?`
+								: `Start a visit for ${client?.clientName || 'this client'}?`}
+						</Text>
+						<View style={styles.confirmActions}>
+							<Pressable
+								accessibilityRole="button"
+								style={styles.confirmCancel}
+								onPress={() => setConfirmAction(null)}
+							>
+								<Text style={styles.confirmCancelText}>Cancel</Text>
+							</Pressable>
+							<Pressable
+								accessibilityRole="button"
+								style={styles.confirmOk}
+								onPress={confirmAction === 'end' ? handleEndVisit : handleStartVisit}
+							>
+								<Text style={styles.confirmOkText}>
+									{confirmAction === 'end' ? 'End Visit' : 'Start Visit'}
+								</Text>
+							</Pressable>
+						</View>
+					</View>
+				</View>
+			</Modal>
+
+			<Modal
+				animationType="fade"
+				transparent
+				visible={Boolean(popup)}
+				onRequestClose={() => setPopup(null)}
+			>
+				<View style={styles.confirmOverlay}>
+					<View style={styles.confirmBox}>
+						<Text style={styles.confirmTitle}>{popup?.title}</Text>
+						<Text style={styles.confirmText}>{popup?.message}</Text>
+						<View style={styles.confirmActions}>
+							<Pressable
+								accessibilityRole="button"
+								style={styles.confirmOk}
+								onPress={() => setPopup(null)}
+							>
+								<Text style={styles.confirmOkText}>OK</Text>
+							</Pressable>
+						</View>
+					</View>
+				</View>
+			</Modal>
 		</SafeAreaView>
 	);
 }
@@ -501,5 +596,60 @@ const styles = StyleSheet.create({
 	},
 	disabled: {
 		opacity: 0.55,
+	},
+	confirmOverlay: {
+		flex: 1,
+		backgroundColor: 'rgba(15, 23, 42, 0.45)',
+		alignItems: 'center',
+		justifyContent: 'center',
+		paddingHorizontal: 24,
+	},
+	confirmBox: {
+		width: '100%',
+		maxWidth: 360,
+		backgroundColor: '#FFFFFF',
+		borderRadius: 18,
+		padding: 20,
+	},
+	confirmTitle: {
+		color: '#0F172A',
+		fontSize: 18,
+		fontWeight: '700',
+		marginBottom: 8,
+	},
+	confirmText: {
+		color: '#475569',
+		fontSize: 14,
+		lineHeight: 20,
+		marginBottom: 18,
+	},
+	confirmActions: {
+		flexDirection: 'row',
+		justifyContent: 'flex-end',
+		gap: 10,
+	},
+	confirmCancel: {
+		height: 42,
+		paddingHorizontal: 16,
+		borderRadius: 12,
+		backgroundColor: '#E2E8F0',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	confirmCancelText: {
+		color: '#0F172A',
+		fontWeight: '700',
+	},
+	confirmOk: {
+		height: 42,
+		paddingHorizontal: 16,
+		borderRadius: 12,
+		backgroundColor: '#1D4ED8',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	confirmOkText: {
+		color: '#FFFFFF',
+		fontWeight: '700',
 	},
 });
