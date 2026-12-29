@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { usePopup } from '../../../context/PopupContext';
+import { useVisitTracking } from '../../../context/VisitTrackingContext';
 import { endClientVisit, getClientDetails, startClientVisit } from '../api/clients.api';
 import { formatJoinedOn, getInitials } from '../clients.service';
 import { getEmployeeLocation } from '../location.service';
@@ -53,6 +54,7 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 	const [visitProofAsset, setVisitProofAsset] = useState(null);
 	const [isVisitBusy, setIsVisitBusy] = useState(false);
 	const { showPopup, showConfirm } = usePopup();
+	const { startTracking, stopTracking } = useVisitTracking();
 	const isVisitActive = Boolean(client?.activeVisit);
 
 	useEffect(() => {
@@ -132,6 +134,11 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 			const data = await startClientVisit(client.clientId, employeeId, location);
 			setClient((current) => ({ ...current, activeVisit: data.visit }));
 			setVisitProofAsset(null);
+			try {
+				await startTracking(data.visit);
+			} catch (trackingError) {
+				showPopup('Location', trackingError.message || 'Unable to share live location.');
+			}
 			await openClientLocation();
 		} catch (error) {
 			showPopup('Unable to start visit', error.message || 'Unable to start the visit.');
@@ -192,6 +199,7 @@ export default function ClientDetailsScreen({ clientId, employeeId, onBack }) {
 		try {
 			const visitProofFile = await toVisitProofFile(visitProofAsset);
 			await endClientVisit(client.clientId, employeeId, visitProofFile);
+			stopTracking();
 			setClient((current) => ({
 				...current,
 				activeVisit: null,

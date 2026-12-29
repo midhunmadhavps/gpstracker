@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const privilegeModel = require('./privilege.model');
 const { generatePassword } = require('../../utils/password');
 const { sendCredentialsEmail } = require('../../utils/mail');
+const { screenKeyFromActionCode } = require('../../config/adminScreens');
 
 function httpError(message, statusCode) {
     const error = new Error(message);
@@ -24,7 +25,21 @@ function toPublicScreen(row) {
     };
 }
 
-function toPublicRole(row, screenIds = []) {
+function toPublicAction(row, screensByKey) {
+    const screenKey = screenKeyFromActionCode(row.action_code);
+    const screen = screensByKey[screenKey] || null;
+
+    return {
+        actionId: Number(row.id),
+        actionCode: row.action_code,
+        actionName: screen?.screen_name || row.action_code,
+        description: screen?.description || row.user_level || '',
+        screenKey,
+        userLevel: row.user_level || null,
+    };
+}
+
+function toPublicRole(row, actionIds = []) {
     return {
         roleId: Number(row.id),
         roleName: row.group_name,
@@ -33,7 +48,8 @@ function toPublicRole(row, screenIds = []) {
         isActive: Boolean(row.is_active),
         isSystem: Boolean(row.is_system),
         isSuperAdmin: Boolean(row.is_super_admin),
-        screenIds,
+        actionIds,
+        screenIds: actionIds,
     };
 }
 
@@ -51,8 +67,24 @@ function toPublicUser(row) {
     };
 }
 
+function uniqueScreens(rows) {
+    const seen = new Set();
+    const screens = [];
+
+    for (const row of rows) {
+        const screen = toPublicScreen(row);
+        if (!screen || seen.has(screen.screenKey)) {
+            continue;
+        }
+        seen.add(screen.screenKey);
+        screens.push(screen);
+    }
+
+    return screens.sort((left, right) => left.sortOrder - right.sortOrder);
+}
+
 async function getAccessForEmployee(employeeId) {
-    const rows = await privilegeModel.listScreensForEmployee(employeeId);
+    const rows = await privilegeModel.listAccessForEmployee(employeeId);
     const first = rows[0] || {};
     const userActive = first.user_active !== 0 && first.user_active !== false;
     const roleActive = first.role_active !== 0 && first.role_active !== false;
@@ -63,37 +95,53 @@ async function getAccessForEmployee(employeeId) {
             isSuperAdmin: false,
             screens: [],
             screenKeys: [],
+            actionCodes: [],
         };
     }
 
-    const screens = isSuperAdmin
-        ? (await privilegeModel.listScreens()).map(toPublicScreen)
-        : rows.map(toPublicScreen).filter(Boolean);
+    if (isSuperAdmin) {
+        const screens = (await privilegeModel.listScreens()).map(toPublicScreen);
+        const actions = await privilegeModel.listActions();
+        return {
+            isSuperAdmin: true,
+            screens,
+            screenKeys: screens.map((screen) => screen.screenKey),
+            actionCodes: actions.map((action) => action.action_code),
+        };
+    }
+
+    const actionCodes = [...new Set(rows.map((row) => row.action_code).filter(Boolean))];
+    const screens = uniqueScreens(rows);
 
     return {
-        isSuperAdmin,
+        isSuperAdmin: false,
         screens,
         screenKeys: screens.map((screen) => screen.screenKey),
+        actionCodes,
     };
 }
 
 async function getCatalog() {
-    const [screens, roles] = await Promise.all([
+    const [screens, actions, roles] = await Promise.all([
         privilegeModel.listScreens(),
+        privilegeModel.listActions(),
         privilegeModel.listRoles(),
     ]);
+    const screensByKey = Object.fromEntries(screens.map((screen) => [screen.screen_key, screen]));
+    const publicActions = actions.map((action) => toPublicAction(action, screensByKey));
 
-    const rolesWithScreens = [];
+    const rolesWithActions = [];
     for (const role of roles) {
-        const screenIds = role.is_super_admin
-            ? screens.map((screen) => Number(screen.screen_id))
-            : await privilegeModel.listRoleScreenIds(role.id);
-        rolesWithScreens.push(toPublicRole(role, screenIds));
+        const actionIds = role.is_super_admin
+            ? publicActions.map((action) => action.actionId)
+            : await privilegeModel.listGroupActionIds(role.id);
+        rolesWithActions.push(toPublicRole(role, actionIds));
     }
 
     return {
         screens: screens.map(toPublicScreen),
-        roles: rolesWithScreens,
+        actions: publicActions,
+        roles: rolesWithActions,
         users: (await privilegeModel.listUsers()).map(toPublicUser),
     };
 }
@@ -137,26 +185,26 @@ async function updateRole(roleId, payload, actor) {
     }
 }
 
-async function saveRoleScreens(roleId, screenIds, actor) {
+async function saveRoleScreens(roleId, actionIds, actor) {
     const role = await privilegeModel.findRoleById(roleId);
     if (!role) {
         throw httpError('Role not found.', 404);
     }
     if (role.is_super_admin) {
-        throw httpError('Super Admin already has every screen.', 400);
+        throw httpError('Super Admin already has every privilege.', 400);
     }
-    if (!actor.isSuperAdmin && !actor.screenKeys.includes('privileges')) {
+    if (!actor.isSuperAdmin && !actor.screenKeys.includes('privileges') && !actor.actionCodes?.includes('privileges')) {
         throw httpError('You do not have privilege to change role screens.', 403);
     }
 
-    const screens = await privilegeModel.listScreens();
-    const validIds = new Set(screens.map((screen) => Number(screen.screen_id)));
-    const uniqueIds = [...new Set((screenIds || []).map(Number))].filter((id) => validIds.has(id));
+    const actions = await privilegeModel.listActions();
+    const validIds = new Set(actions.map((action) => Number(action.id)));
+    const uniqueIds = [...new Set((actionIds || []).map(Number))].filter((id) => validIds.has(id));
 
     if (!actor.isSuperAdmin) {
-        const privilegeScreen = screens.find((screen) => screen.screen_key === 'privileges');
-        const currentIds = await privilegeModel.listRoleScreenIds(roleId);
-        const privilegeId = privilegeScreen ? Number(privilegeScreen.screen_id) : null;
+        const privilegeAction = actions.find((action) => action.action_code === 'privileges');
+        const currentIds = await privilegeModel.listGroupActionIds(roleId);
+        const privilegeId = privilegeAction ? Number(privilegeAction.id) : null;
 
         if (privilegeId && uniqueIds.includes(privilegeId) && !currentIds.includes(privilegeId)) {
             throw httpError('Only Super Admin can grant the Roles & Privileges screen.', 403);
@@ -167,7 +215,7 @@ async function saveRoleScreens(roleId, screenIds, actor) {
         }
     }
 
-    await privilegeModel.replaceRoleScreens(roleId, uniqueIds);
+    await privilegeModel.replaceGroupActions(roleId, role.group_name, uniqueIds);
 }
 
 async function createUser(payload, actor) {

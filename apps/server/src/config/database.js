@@ -1,6 +1,6 @@
 const mysql = require('mysql2/promise');
 const { tableStatements } = require('./database_schema');
-const { adminScreens, defaultRoleScreens } = require('./adminScreens');
+const { adminScreens } = require('./adminScreens');
 
 const requiredSettings = [
     'MYSQL_HOST',
@@ -266,38 +266,6 @@ async function syncPrivilegeCatalog(connection) {
         }
     }
 
-    const [screens] = await connection.query('SELECT screen_id, screen_key FROM dj_admin_screen');
-    const [roles] = await connection.query('SELECT id, role_key, is_super_admin FROM dj_employee_group');
-    const screenMap = Object.fromEntries(screens.map((screen) => [screen.screen_key, screen.screen_id]));
-
-    for (const role of roles) {
-        const [existing] = await connection.query(
-            'SELECT COUNT(*) AS total FROM dj_role_screen WHERE role_id = ?',
-            [role.id]
-        );
-
-        if (existing[0].total > 0 && !role.is_super_admin) {
-            continue;
-        }
-
-        const grantedKeys = role.is_super_admin
-            ? adminScreens.map((screen) => screen.key)
-            : defaultRoleScreens[role.role_key];
-
-        if (!grantedKeys) {
-            continue;
-        }
-
-        for (const screenKey of grantedKeys) {
-            if (!screenMap[screenKey]) {
-                continue;
-            }
-            await connection.query(
-                `INSERT IGNORE INTO dj_role_screen (role_id, screen_id) VALUES (?, ?)`,
-                [role.id, screenMap[screenKey]]
-            );
-        }
-    }
 }
 
 module.exports = {

@@ -168,7 +168,97 @@ async function startClientVisit(clientId, employeeId, employee, location = {}) {
         longitude: location.longitude,
     });
 
+    await clientModel.insertLocationLog({
+        visitId,
+        employeeId,
+        clientId,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: location.accuracy ?? null,
+    });
+
     return toPublicVisit(await clientModel.findVisitById(visitId));
+}
+
+function canViewLiveTracking(employee) {
+    return Boolean(employee?.isSuperAdmin)
+        || employee?.screenKeys?.includes('tracking')
+        || employee?.actionCodes?.includes('tracking_privilege');
+}
+
+function toPublicLocation(row) {
+    if (!row) {
+        return null;
+    }
+
+    const recordedAt = row.recorded_at || row.start_time || null;
+    const ageMs = recordedAt ? Date.now() - new Date(recordedAt).getTime() : null;
+
+    return {
+        locationId: row.location_id ? Number(row.location_id) : null,
+        visitId: Number(row.visit_id),
+        employeeId: Number(row.employee_id),
+        employeeName: row.employee_name || null,
+        employeeEmail: row.employee_email || null,
+        clientId: Number(row.client_id),
+        clientName: row.client_name || null,
+        startTime: row.start_time || null,
+        latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
+        longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
+        accuracy: row.accuracy === null || row.accuracy === undefined ? null : Number(row.accuracy),
+        recordedAt,
+        isLive: ageMs !== null && ageMs <= 2 * 60 * 1000,
+    };
+}
+
+async function listOpenVisits(employee) {
+    const rows = await clientModel.findOpenVisitsByEmployee(employee.employeeId);
+    return rows.map(toPublicVisit);
+}
+
+async function recordVisitLocation(visitId, employee, location) {
+    const visit = await clientModel.findOpenVisitById(visitId);
+
+    if (!visit || Number(visit.employee_id) !== Number(employee.employeeId)) {
+        throw httpError('No active visit found for this location update.', 404);
+    }
+
+    await clientModel.insertLocationLog({
+        visitId,
+        employeeId: visit.employee_id,
+        clientId: visit.client_id,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: location.accuracy,
+    });
+
+    return toPublicVisit(visit);
+}
+
+async function listLiveLocations(employee) {
+    if (!canViewLiveTracking(employee)) {
+        throw httpError('You do not have access to live tracking.', 403);
+    }
+
+    const rows = await clientModel.listLiveVisitLocations();
+    return rows.map(toPublicLocation);
+}
+
+async function listVisitTrail(visitId, employee) {
+    if (!canViewLiveTracking(employee)) {
+        throw httpError('You do not have access to live tracking.', 403);
+    }
+
+    const visit = await clientModel.findVisitById(visitId);
+    if (!visit) {
+        throw httpError('Visit not found.', 404);
+    }
+
+    const rows = await clientModel.listVisitLocationTrail(visitId);
+    return {
+        visit: toPublicVisit(visit),
+        points: rows.map(toPublicLocation),
+    };
 }
 
 async function endClientVisit(clientId, employeeId, employee, visitProof) {
@@ -195,4 +285,8 @@ module.exports = {
     getClientById,
     startClientVisit,
     endClientVisit,
+    listOpenVisits,
+    recordVisitLocation,
+    listLiveLocations,
+    listVisitTrail,
 };

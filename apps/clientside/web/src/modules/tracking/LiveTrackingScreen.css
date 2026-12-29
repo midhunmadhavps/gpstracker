@@ -1,0 +1,83 @@
+.tracking-screen {
+	display: grid;
+	gap: 18px;
+}
+
+.tracking-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 16px;
+}
+
+.tracking-header h2,
+.tracking-trail h3 {
+	margin: 0;
+}
+
+.tracking-header p,
+.tracking-empty,
+.tracking-card span,
+.tracking-trail li span {
+	color: #64748b;
+}
+
+.tracking-alert {
+	color: #b45309;
+}
+
+.tracking-list {
+	display: grid;
+	gap: 12px;
+}
+
+.tracking-card {
+	display: grid;
+	grid-template-columns: 1.4fr 1fr auto;
+	gap: 12px;
+	align-items: center;
+	width: 100%;
+	padding: 16px;
+	border: 1px solid #e2e8f0;
+	border-radius: 16px;
+	background: #ffffff;
+	text-align: left;
+	cursor: pointer;
+}
+
+.tracking-card.active {
+	border-color: #1d4ed8;
+	box-shadow: 0 0 0 3px #dbeafe;
+}
+
+.tracking-card strong,
+.tracking-card span,
+.tracking-card a {
+	display: block;
+}
+
+.tracking-live {
+	color: #15803d;
+	font-weight: 700;
+}
+
+.tracking-stale {
+	color: #b45309;
+	font-weight: 700;
+}
+
+.tracking-trail {
+	padding: 16px;
+	border-radius: 16px;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+}
+
+.tracking-trail ol {
+	margin: 12px 0 0;
+	padding-left: 18px;
+}
+
+.tracking-trail li {
+	margin-bottom: 8px;
+}

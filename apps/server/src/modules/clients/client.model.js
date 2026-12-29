@@ -184,6 +184,87 @@ async function endVisit({ employeeId, clientId, visitProof }) {
     return result.affectedRows;
 }
 
+async function insertLocationLog({ visitId, employeeId, clientId, latitude, longitude, accuracy }) {
+    const [result] = await pool.execute(
+        `INSERT INTO dj_employee_location_logs
+            (visit_id, employee_id, client_id, latitude, longitude, accuracy, recorded_at)
+         VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+        [visitId, employeeId, clientId, latitude, longitude, accuracy]
+    );
+
+    return result.insertId;
+}
+
+async function findOpenVisitsByEmployee(employeeId) {
+    const [rows] = await pool.execute(
+        `SELECT visit_id, employee_id, client_id, start_time, end_time, visit_proof, latitude, longitude
+         FROM dj_clients_visit_history
+         WHERE employee_id = ?
+           AND end_time IS NULL
+         ORDER BY start_time DESC, visit_id DESC`,
+        [employeeId]
+    );
+
+    return rows;
+}
+
+async function findOpenVisitById(visitId) {
+    const [rows] = await pool.execute(
+        `SELECT visit_id, employee_id, client_id, start_time, end_time, visit_proof, latitude, longitude
+         FROM dj_clients_visit_history
+         WHERE visit_id = ?
+           AND end_time IS NULL
+         LIMIT 1`,
+        [visitId]
+    );
+
+    return rows[0] || null;
+}
+
+async function listLiveVisitLocations() {
+    const [rows] = await pool.query(
+        `SELECT
+            v.visit_id,
+            v.employee_id,
+            e.name AS employee_name,
+            e.email AS employee_email,
+            v.client_id,
+            c.client_name,
+            v.start_time,
+            COALESCE(l.latitude, v.latitude) AS latitude,
+            COALESCE(l.longitude, v.longitude) AS longitude,
+            l.accuracy,
+            COALESCE(l.recorded_at, v.start_time) AS recorded_at
+         FROM dj_clients_visit_history v
+         INNER JOIN dj_employee e ON e.employee_id = v.employee_id
+         INNER JOIN dj_clients c ON c.client_id = v.client_id
+         LEFT JOIN dj_employee_location_logs l
+            ON l.location_id = (
+                SELECT location_id
+                FROM dj_employee_location_logs
+                WHERE visit_id = v.visit_id
+                ORDER BY recorded_at DESC, location_id DESC
+                LIMIT 1
+            )
+         WHERE v.end_time IS NULL
+         ORDER BY v.start_time DESC, v.visit_id DESC`
+    );
+
+    return rows;
+}
+
+async function listVisitLocationTrail(visitId) {
+    const [rows] = await pool.execute(
+        `SELECT location_id, visit_id, employee_id, client_id, latitude, longitude, accuracy, recorded_at
+         FROM dj_employee_location_logs
+         WHERE visit_id = ?
+         ORDER BY recorded_at ASC, location_id ASC`,
+        [visitId]
+    );
+
+    return rows;
+}
+
 async function findVisitById(visitId) {
     const [rows] = await pool.execute(
         `SELECT visit_id, employee_id, client_id, start_time, end_time, visit_proof, latitude, longitude
@@ -220,4 +301,9 @@ module.exports = {
     startVisit,
     endVisit,
     findVisitById,
+    insertLocationLog,
+    findOpenVisitsByEmployee,
+    findOpenVisitById,
+    listLiveVisitLocations,
+    listVisitLocationTrail,
 };

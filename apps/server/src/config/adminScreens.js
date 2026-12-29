@@ -1,6 +1,7 @@
 const adminScreens = [
     {
         key: 'dashboard',
+        actionCode: 'dashboard_privilege',
         name: 'Dashboard',
         path: '/dashboard',
         description: 'Overview of people, customers, and daily activity.',
@@ -8,6 +9,7 @@ const adminScreens = [
     },
     {
         key: 'employees',
+        actionCode: 'employees_privilege',
         name: 'Employees',
         path: '/employees',
         description: 'Create and manage employee records.',
@@ -15,6 +17,7 @@ const adminScreens = [
     },
     {
         key: 'customers',
+        actionCode: 'client_privilege',
         name: 'Customers',
         path: '/customers',
         description: 'Manage customer locations and contact details.',
@@ -22,6 +25,7 @@ const adminScreens = [
     },
     {
         key: 'assignments',
+        actionCode: 'assignments_privilege',
         name: 'Assignments',
         path: '/assignments',
         description: 'Assign customers to field employees.',
@@ -29,6 +33,7 @@ const adminScreens = [
     },
     {
         key: 'hr',
+        actionCode: 'hr_privilege',
         name: 'Human Resource',
         path: '/hr',
         description: 'Review HR requests and employee support items.',
@@ -36,6 +41,7 @@ const adminScreens = [
     },
     {
         key: 'privileges',
+        actionCode: 'privileges',
         name: 'Roles & Privileges',
         path: '/privileges',
         description: 'Create roles, grant screens, add people, and reset passwords.',
@@ -43,6 +49,7 @@ const adminScreens = [
     },
     {
         key: 'managers',
+        actionCode: 'managers_privilege',
         name: 'Managers',
         path: '/managers',
         description: 'View reporting managers and team structure.',
@@ -50,6 +57,7 @@ const adminScreens = [
     },
     {
         key: 'masters',
+        actionCode: 'masters_privilege',
         name: 'Masters',
         path: '/masters',
         description: 'Maintain departments, designations, and other masters.',
@@ -57,6 +65,7 @@ const adminScreens = [
     },
     {
         key: 'reports',
+        actionCode: 'reports_privilege',
         name: 'Reports',
         path: '/reports',
         description: 'View and export daily field reports.',
@@ -64,6 +73,7 @@ const adminScreens = [
     },
     {
         key: 'tracking',
+        actionCode: 'tracking_privilege',
         name: 'Live tracking',
         path: '/tracking',
         description: 'Watch live employee locations.',
@@ -71,15 +81,31 @@ const adminScreens = [
     },
 ];
 
-const defaultRoleScreens = {
-    SUPER_ADMIN: adminScreens.map((screen) => screen.key),
-    ADMIN: ['dashboard', 'employees', 'customers', 'assignments', 'managers', 'reports', 'tracking'],
-    HR: ['dashboard', 'employees', 'hr', 'reports'],
-    MANAGER: ['dashboard', 'employees', 'managers', 'tracking'],
-    EMPLOYEE: [],
-};
+function screenKeyFromActionCode(actionCode) {
+    const code = String(actionCode || '').trim();
+    const matched = adminScreens.find(
+        (screen) => screen.actionCode === code || screen.key === code
+    );
+
+    if (matched) {
+        return matched.key;
+    }
+
+    if (code.endsWith('_privilege')) {
+        const base = code.slice(0, -'_privilege'.length);
+        return base === 'client' ? 'customers' : base;
+    }
+
+    return code;
+}
+
+function actionCodeFromScreenKey(screenKey) {
+    const matched = adminScreens.find((screen) => screen.key === screenKey);
+    return matched?.actionCode || screenKey;
+}
 
 module.exports = {
     adminScreens,
-    defaultRoleScreens,
+    screenKeyFromActionCode,
+    actionCodeFromScreenKey,
 };

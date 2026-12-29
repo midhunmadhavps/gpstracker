@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { getCurrentEmployee, logoutUser } from './src/modules/auth/api/auth.api';
 import { requestEmployeeLocationAccess } from './src/modules/clients/location.service';
 import { PopupProvider } from './src/context/PopupContext';
+import { VisitTrackingProvider } from './src/context/VisitTrackingContext';
 import LoginScreen from './src/modules/auth/screens/LoginScreen';
 import WelcomeScreen from './src/modules/auth/screens/WelcomeScreen';
 import BottomNav from './src/modules/clients/components/BottomNav';
@@ -72,6 +73,7 @@ export default function App() {
 
 	return (
 		<PopupProvider>
+			<VisitTrackingProvider employee={employee}>
 			<View style={styles.container}>
 				<StatusBar style={screen === 'app' ? 'dark' : 'light'} />
 				{screen === 'loading' ? (
@@ -111,6 +113,7 @@ export default function App() {
 				) : null}
 				{showBottomNav ? <BottomNav activeTab={tab} onChange={setTab} /> : null}
 			</View>
+			</VisitTrackingProvider>
 		</PopupProvider>
 	);
 }

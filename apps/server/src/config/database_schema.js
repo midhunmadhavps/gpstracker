@@ -125,6 +125,34 @@ const tableStatements = [
             ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+    // 6c. Employee location points while a visit is open
+    `CREATE TABLE IF NOT EXISTS dj_employee_location_logs (
+        location_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        visit_id BIGINT UNSIGNED NOT NULL,
+        employee_id BIGINT UNSIGNED NOT NULL,
+        client_id BIGINT UNSIGNED NOT NULL,
+        latitude DECIMAL(10, 7) NOT NULL,
+        longitude DECIMAL(10, 7) NOT NULL,
+        accuracy DECIMAL(8, 2) NULL,
+        recorded_at DATETIME NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (location_id),
+        KEY idx_dj_employee_location_visit (visit_id, recorded_at),
+        KEY idx_dj_employee_location_employee (employee_id, recorded_at),
+        CONSTRAINT fk_dj_employee_location_visit
+            FOREIGN KEY (visit_id)
+            REFERENCES dj_clients_visit_history (visit_id)
+            ON DELETE CASCADE,
+        CONSTRAINT fk_dj_employee_location_employee
+            FOREIGN KEY (employee_id)
+            REFERENCES dj_employee (employee_id)
+            ON DELETE CASCADE,
+        CONSTRAINT fk_dj_employee_location_client
+            FOREIGN KEY (client_id)
+            REFERENCES dj_clients (client_id)
+            ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
     // 7. Admin screens that can be granted as privileges
     `CREATE TABLE IF NOT EXISTS dj_admin_screen (
         screen_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -76,6 +76,48 @@ function parseCoordinate(value) {
     return Number.isFinite(parsed) ? parsed : null;
 }
 
+function validateVisitId(visitId) {
+    const parsed = parsePositiveInt(visitId);
+
+    if (!parsed) {
+        return {
+            isValid: false,
+            errors: { visitId: 'Visit id must be a positive integer.' },
+        };
+    }
+
+    return {
+        isValid: true,
+        value: parsed,
+    };
+}
+
+function validateLocationPoint(body = {}) {
+    const location = validateVisitLocation(body);
+    const accuracy = body.accuracy === undefined || body.accuracy === null || body.accuracy === ''
+        ? null
+        : Number(body.accuracy);
+
+    if (accuracy !== null && (!Number.isFinite(accuracy) || accuracy < 0)) {
+        return {
+            isValid: false,
+            errors: {
+                ...location.errors,
+                accuracy: 'Accuracy must be a number of 0 or more.',
+            },
+        };
+    }
+
+    return {
+        isValid: location.isValid,
+        errors: location.errors,
+        value: {
+            ...location.value,
+            accuracy,
+        },
+    };
+}
+
 function validateVisitLocation(body = {}) {
     const latitude = parseCoordinate(body.latitude);
     const longitude = parseCoordinate(body.longitude);
@@ -117,6 +159,8 @@ module.exports = {
     validateClientId,
     validateEmployeeId,
     validateListQuery,
+    validateVisitId,
     validateVisitLocation,
+    validateLocationPoint,
     validateVisitProof,
 };

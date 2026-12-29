@@ -46,6 +46,7 @@ function toPublicEmployee(employee, access = {}) {
         isSuperAdmin: Boolean(access.isSuperAdmin),
         screens: access.screens || [],
         screenKeys: access.screenKeys || [],
+        actionCodes: access.actionCodes || [],
     };
 }
 

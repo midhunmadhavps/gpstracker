@@ -18,10 +18,10 @@ export function updateRole(roleId, payload) {
 	});
 }
 
-export function saveRoleScreens(roleId, screenIds) {
+export function saveRoleScreens(roleId, actionIds) {
 	return apiRequest(`/api/privileges/roles/${roleId}/screens`, {
 		method: 'PUT',
-		body: JSON.stringify({ screenIds }),
+		body: JSON.stringify({ actionIds }),
 	});
 }
 

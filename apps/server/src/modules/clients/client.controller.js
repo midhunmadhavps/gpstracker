@@ -1,5 +1,5 @@
 const clientService = require('./client.service');
-const { validateClientId, validateEmployeeId, validateListQuery, validateVisitLocation, validateVisitProof } = require('./client.validation');
+const { validateClientId, validateEmployeeId, validateListQuery, validateVisitId, validateVisitLocation, validateLocationPoint, validateVisitProof } = require('./client.validation');
 const { toVisitProofPath } = require('./visitProof.upload');
 
 function sendError(res, error, next) {
@@ -119,10 +119,79 @@ async function endVisit(req, res, next) {
     }
 }
 
+async function listOpenVisits(req, res, next) {
+    try {
+        const visits = await clientService.listOpenVisits(req.employee);
+        return res.status(200).json({ visits });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function recordVisitLocation(req, res, next) {
+    try {
+        const visitValidation = validateVisitId(req.params.visitId);
+        const locationValidation = validateLocationPoint(req.body);
+
+        if (!visitValidation.isValid || !locationValidation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: {
+                    ...visitValidation.errors,
+                    ...locationValidation.errors,
+                },
+            });
+        }
+
+        const visit = await clientService.recordVisitLocation(
+            visitValidation.value,
+            req.employee,
+            locationValidation.value
+        );
+        return res.status(201).json({
+            message: 'Location saved.',
+            visit,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listLiveLocations(req, res, next) {
+    try {
+        const locations = await clientService.listLiveLocations(req.employee);
+        return res.status(200).json({ locations });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listVisitTrail(req, res, next) {
+    try {
+        const visitValidation = validateVisitId(req.params.visitId);
+
+        if (!visitValidation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: visitValidation.errors,
+            });
+        }
+
+        const trail = await clientService.listVisitTrail(visitValidation.value, req.employee);
+        return res.status(200).json(trail);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 module.exports = {
     getDashboard,
     listClients,
     getClient,
     startVisit,
     endVisit,
+    listOpenVisits,
+    recordVisitLocation,
+    listLiveLocations,
+    listVisitTrail,
 };

@@ -8,6 +8,7 @@ import {
 	updatePrivilegeUser,
 	updateRole,
 } from '../../api/privileges.js';
+import { PRIVILEGE_ACTIONS } from '../../../../shared/src/modules/privileges/index.js';
 import './PrivilegesScreen.css';
 
 function toRoleKey(name) {
@@ -16,9 +17,9 @@ function toRoleKey(name) {
 
 export default function PrivilegesScreen({ employee }) {
 	const isSuperAdmin = Boolean(employee?.isSuperAdmin);
-	const [catalog, setCatalog] = useState({ screens: [], roles: [], users: [] });
+	const [catalog, setCatalog] = useState({ screens: [], actions: [], roles: [], users: [] });
 	const [selectedRoleId, setSelectedRoleId] = useState(null);
-	const [draftScreenIds, setDraftScreenIds] = useState([]);
+	const [draftActionIds, setDraftActionIds] = useState([]);
 	const [tab, setTab] = useState('roles');
 	const [query, setQuery] = useState('');
 	const [message, setMessage] = useState('');
@@ -32,7 +33,7 @@ export default function PrivilegesScreen({ employee }) {
 	const [showUserForm, setShowUserForm] = useState(false);
 
 	const selectedRole = catalog.roles.find((role) => role.roleId === selectedRoleId) || null;
-	const privilegeScreen = catalog.screens.find((screen) => screen.screenKey === 'privileges');
+	const privilegeAction = catalog.actions.find((action) => action.actionCode === PRIVILEGE_ACTIONS.PRIVILEGES);
 
 	const filteredUsers = useMemo(() => {
 		const text = query.trim().toLowerCase();
@@ -51,7 +52,7 @@ export default function PrivilegesScreen({ employee }) {
 			setCatalog(data);
 			const nextRole = data.roles.find((role) => role.roleId === keepRoleId) || data.roles[0] || null;
 			setSelectedRoleId(nextRole?.roleId || null);
-			setDraftScreenIds(nextRole?.screenIds || []);
+			setDraftActionIds(nextRole?.actionIds || nextRole?.screenIds || []);
 		} catch (loadError) {
 			setError(loadError.message || 'Unable to load roles and privileges.');
 		} finally {
@@ -65,23 +66,23 @@ export default function PrivilegesScreen({ employee }) {
 
 	function selectRole(role) {
 		setSelectedRoleId(role.roleId);
-		setDraftScreenIds(role.screenIds || []);
+		setDraftActionIds(role.actionIds || role.screenIds || []);
 		setMessage('');
 		setError('');
 	}
 
-	function toggleScreen(screenId) {
+	function toggleAction(actionId) {
 		if (!selectedRole || selectedRole.isSuperAdmin) {
 			return;
 		}
-		if (!isSuperAdmin && privilegeScreen && screenId === privilegeScreen.screenId) {
+		if (!isSuperAdmin && privilegeAction && actionId === privilegeAction.actionId) {
 			setError('Only Super Admin can change the Roles & Privileges screen.');
 			return;
 		}
-		setDraftScreenIds((current) => (
-			current.includes(screenId)
-				? current.filter((id) => id !== screenId)
-				: [...current, screenId]
+		setDraftActionIds((current) => (
+			current.includes(actionId)
+				? current.filter((id) => id !== actionId)
+				: [...current, actionId]
 		));
 	}
 
@@ -114,7 +115,7 @@ export default function PrivilegesScreen({ employee }) {
 		setSaving(true);
 		setError('');
 		try {
-			await saveRoleScreens(selectedRole.roleId, draftScreenIds);
+			await saveRoleScreens(selectedRole.roleId, draftActionIds);
 			setMessage(`Privileges saved for ${selectedRole.roleName}.`);
 			await loadCatalog(selectedRole.roleId);
 		} catch (saveError) {
@@ -218,12 +219,12 @@ export default function PrivilegesScreen({ employee }) {
 			<div className="privilege-stats">
 				<article><span>Roles</span><strong>{catalog.roles.length}</strong></article>
 				<article><span>People</span><strong>{catalog.users.length}</strong></article>
-				<article><span>Screens</span><strong>{catalog.screens.length}</strong></article>
+				<article><span>Privileges</span><strong>{catalog.actions.length}</strong></article>
 			</div>
 
 			<div className="privilege-toolbar">
 				<div className="privilege-tabs">
-					<button className={tab === 'roles' ? 'active' : ''} type="button" onClick={() => setTab('roles')}>Roles & screens</button>
+					<button className={tab === 'roles' ? 'active' : ''} type="button" onClick={() => setTab('roles')}>Roles & privileges</button>
 					<button className={tab === 'people' ? 'active' : ''} type="button" onClick={() => setTab('people')}>People & passwords</button>
 				</div>
 				<div className="privilege-actions">
@@ -304,7 +305,7 @@ export default function PrivilegesScreen({ employee }) {
 								onClick={() => selectRole(role)}
 							>
 								<strong>{role.roleName}</strong>
-								<span>{role.isSuperAdmin ? 'All screens' : `${role.screenIds.length} screens`}</span>
+								<span>{role.isSuperAdmin ? 'All privileges' : `${(role.actionIds || role.screenIds || []).length} privileges`}</span>
 							</button>
 						))}
 					</aside>
@@ -316,7 +317,7 @@ export default function PrivilegesScreen({ employee }) {
 									<div>
 										<p className="admin-kicker">{selectedRole.roleKey}</p>
 										<h2>{selectedRole.roleName}</h2>
-										<p>{selectedRole.description || 'Choose the screens this role can open after login.'}</p>
+										<p>{selectedRole.description || 'Choose the privileges this role can use after login.'}</p>
 									</div>
 									{isSuperAdmin && !selectedRole.isSuperAdmin ? (
 										<button className={selectedRole.isActive ? 'danger-button' : 'ghost-button'} type="button" disabled={saving} onClick={() => handleToggleRole(selectedRole)}>
@@ -326,20 +327,20 @@ export default function PrivilegesScreen({ employee }) {
 								</div>
 
 								<div className="screen-grid">
-									{catalog.screens.map((screen) => {
-										const checked = selectedRole.isSuperAdmin || draftScreenIds.includes(screen.screenId);
-										const locked = selectedRole.isSuperAdmin || (!isSuperAdmin && screen.screenKey === 'privileges');
+									{catalog.actions.map((action) => {
+										const checked = selectedRole.isSuperAdmin || draftActionIds.includes(action.actionId);
+										const locked = selectedRole.isSuperAdmin || (!isSuperAdmin && action.actionCode === PRIVILEGE_ACTIONS.PRIVILEGES);
 										return (
-											<label key={screen.screenId} className={`screen-card${checked ? ' checked' : ''}${locked ? ' locked' : ''}`}>
+											<label key={action.actionId} className={`screen-card${checked ? ' checked' : ''}${locked ? ' locked' : ''}`}>
 												<input
 													checked={checked}
 													disabled={locked}
 													type="checkbox"
-													onChange={() => toggleScreen(screen.screenId)}
+													onChange={() => toggleAction(action.actionId)}
 												/>
 												<span>
-													<strong>{screen.screenName}</strong>
-													<small>{screen.description}</small>
+													<strong>{action.actionName}</strong>
+													<small>{action.description || action.actionCode}</small>
 												</span>
 											</label>
 										);
@@ -347,7 +348,7 @@ export default function PrivilegesScreen({ employee }) {
 								</div>
 
 								{selectedRole.isSuperAdmin ? (
-									<p className="privilege-help">Super Admin always has every screen, including any new screen added later.</p>
+									<p className="privilege-help">Super Admin always has every privilege, including any new action added later.</p>
 								) : (
 									<button className="primary-button" type="button" disabled={saving} onClick={handleSaveScreens}>
 										{saving ? 'Saving...' : 'Save privileges'}

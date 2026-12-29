@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getCurrentEmployee, logout } from '../../api/auth.js';
+import {
+	canManagePrivileges,
+	canOpenTracking,
+	getPrivilegedScreens,
+} from '../../../../shared/src/modules/privileges/index.js';
 import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
+import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
 import PlaceholderScreen from './PlaceholderScreen.jsx';
 import './AdminShell.css';
 
 export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 	const [currentEmployee, setCurrentEmployee] = useState(employee);
-	const screens = currentEmployee?.screens || [];
+	const screens = getPrivilegedScreens(currentEmployee);
 	const [activeKey, setActiveKey] = useState(screens[0]?.screenKey || '');
 	const [message, setMessage] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
@@ -106,8 +112,10 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 							<h2>No privileged screens yet</h2>
 							<p>Ask Super Admin to assign screens to your role.</p>
 						</section>
-					) : activeScreen.screenKey === 'privileges' ? (
+					) : activeScreen.screenKey === 'privileges' && canManagePrivileges(currentEmployee) ? (
 						<PrivilegesScreen employee={currentEmployee} />
+					) : activeScreen.screenKey === 'tracking' && canOpenTracking(currentEmployee) ? (
+						<LiveTrackingScreen />
 					) : activeScreen.screenKey === 'dashboard' ? (
 						<section className="dashboard-grid">
 							<article className="stat-card">

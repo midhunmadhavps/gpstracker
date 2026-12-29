@@ -31,6 +31,9 @@ export default defineConfig(({ mode }) => {
 		server: {
 			port: readFrontendPort(frontendUrl),
 			strictPort: true,
+			fs: {
+				allow: [webRoot, path.resolve(webRoot, '../shared')],
+			},
 		},
 	};
 });

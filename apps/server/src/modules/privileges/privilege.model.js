@@ -10,6 +10,15 @@ async function listScreens() {
     return rows;
 }
 
+async function listActions() {
+    const [rows] = await pool.execute(
+        `SELECT id, action_code, admin_user, user_level
+         FROM dj_privileged_action
+         ORDER BY id`
+    );
+    return rows;
+}
+
 async function listRoles() {
     const [rows] = await pool.execute(
         `SELECT id, group_name, role_key, description, is_active, is_system, is_super_admin
@@ -50,25 +59,32 @@ async function updateRole(roleId, { roleName, description, isActive }) {
     );
 }
 
-async function listRoleScreenIds(roleId) {
+async function listGroupActionIds(groupId) {
     const [rows] = await pool.execute(
-        `SELECT screen_id FROM dj_role_screen WHERE role_id = ?`,
-        [roleId]
+        `SELECT action_id
+         FROM dj_privileged_employee_group
+         WHERE customer_group_id = ?`,
+        [groupId]
     );
-    return rows.map((row) => Number(row.screen_id));
+    return rows.map((row) => Number(row.action_id));
 }
 
-async function replaceRoleScreens(roleId, screenIds) {
+async function replaceGroupActions(groupId, groupName, actionIds) {
     const connection = await pool.getConnection();
 
     try {
         await connection.beginTransaction();
-        await connection.execute('DELETE FROM dj_role_screen WHERE role_id = ?', [roleId]);
+        await connection.execute(
+            'DELETE FROM dj_privileged_employee_group WHERE customer_group_id = ?',
+            [groupId]
+        );
 
-        for (const screenId of screenIds) {
+        for (const actionId of actionIds) {
             await connection.execute(
-                'INSERT INTO dj_role_screen (role_id, screen_id) VALUES (?, ?)',
-                [roleId, screenId]
+                `INSERT INTO dj_privileged_employee_group
+                    (action_id, customer_group_id, customer_group)
+                 VALUES (?, ?, ?)`,
+                [actionId, groupId, groupName]
             );
         }
 
@@ -158,12 +174,15 @@ async function updatePassword(userId, passwordHash) {
     );
 }
 
-async function listScreensForEmployee(employeeId) {
+async function listAccessForEmployee(employeeId) {
     const [rows] = await pool.execute(
         `SELECT
             e.is_active AS user_active,
             g.is_active AS role_active,
             g.is_super_admin,
+            g.id AS group_id,
+            pa.id AS action_id,
+            pa.action_code,
             s.screen_id,
             s.screen_key,
             s.screen_name,
@@ -172,10 +191,16 @@ async function listScreensForEmployee(employeeId) {
             s.sort_order
          FROM dj_employee e
          LEFT JOIN dj_employee_group g ON g.id = e.category_id
-         LEFT JOIN dj_role_screen rs ON rs.role_id = g.id
-         LEFT JOIN dj_admin_screen s ON s.screen_id = rs.screen_id AND s.is_active = TRUE
+         LEFT JOIN dj_privileged_employee_group peg ON peg.customer_group_id = g.id
+         LEFT JOIN dj_privileged_action pa ON pa.id = peg.action_id
+         LEFT JOIN dj_admin_screen s ON s.is_active = TRUE
+            AND (
+                s.screen_key = pa.action_code
+                OR s.screen_key = REPLACE(pa.action_code, '_privilege', '')
+                OR (pa.action_code = 'client_privilege' AND s.screen_key = 'customers')
+            )
          WHERE e.employee_id = ?
-         ORDER BY s.sort_order, s.screen_name`,
+         ORDER BY s.sort_order, pa.action_code`,
         [employeeId]
     );
     return rows;
@@ -183,17 +208,18 @@ async function listScreensForEmployee(employeeId) {
 
 module.exports = {
     listScreens,
+    listActions,
     listRoles,
     findRoleById,
     createRole,
     updateRole,
-    listRoleScreenIds,
-    replaceRoleScreens,
+    listGroupActionIds,
+    replaceGroupActions,
     listUsers,
     findUserByEmail,
     findUserById,
     createUser,
     updateUser,
     updatePassword,
-    listScreensForEmployee,
+    listAccessForEmployee,
 };

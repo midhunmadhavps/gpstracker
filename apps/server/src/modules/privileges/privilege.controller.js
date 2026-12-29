@@ -45,12 +45,15 @@ async function updateRole(req, res, next) {
 
 async function saveRoleScreens(req, res, next) {
     try {
-        if (!Array.isArray(req.body.screenIds)) {
-            return res.status(400).json({ message: 'screenIds must be an array.' });
+        const actionIds = Array.isArray(req.body.actionIds)
+            ? req.body.actionIds
+            : req.body.screenIds;
+        if (!Array.isArray(actionIds)) {
+            return res.status(400).json({ message: 'actionIds must be an array.' });
         }
         await privilegeService.saveRoleScreens(
             Number(req.params.roleId),
-            req.body.screenIds,
+            actionIds,
             req.access
         );
         return res.status(200).json({ message: 'Role privileges saved.' });

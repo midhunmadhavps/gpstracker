@@ -23,6 +23,10 @@ router.use(authenticateToken);
 
 router.get('/dashboard', clientController.getDashboard);
 router.get('/', clientController.listClients);
+router.get('/visits/open', clientController.listOpenVisits);
+router.get('/visits/live', clientController.listLiveLocations);
+router.get('/visits/:visitId/locations', clientController.listVisitTrail);
+router.post('/visits/:visitId/locations', clientController.recordVisitLocation);
 router.post('/:clientId/visits/start', clientController.startVisit);
 router.post('/:clientId/visits/end', uploadVisitProof, clientController.endVisit);
 router.get('/:clientId', clientController.getClient);

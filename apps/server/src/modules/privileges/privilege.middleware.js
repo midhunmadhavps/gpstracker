@@ -6,7 +6,11 @@ function requireScreen(screenKey) {
             const access = await privilegeService.getAccessForEmployee(req.employee.employeeId);
             req.access = access;
 
-            if (access.isSuperAdmin || access.screenKeys.includes(screenKey)) {
+            if (
+                access.isSuperAdmin
+                || access.screenKeys.includes(screenKey)
+                || access.actionCodes?.includes(screenKey)
+            ) {
                 return next();
             }
 
