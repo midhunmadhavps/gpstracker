@@ -15,7 +15,10 @@ const tableStatements = [
     `CREATE TABLE IF NOT EXISTS dj_employee (
         employee_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         name VARCHAR(150) NULL,
+        dob DATE NULL,
         email VARCHAR(254) NOT NULL,
+        phone VARCHAR(30) NULL,
+        address VARCHAR(500) NULL,
         category_id BIGINT UNSIGNED NULL,
         password_hash VARCHAR(255) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

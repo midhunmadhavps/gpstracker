@@ -28,8 +28,22 @@ function requireSessionAction(actionCode) {
     };
 }
 
+function requireAnySessionAction(...actionCodes) {
+    return (req, res, next) => {
+        if (actionCodes.some((actionCode) => sessionHasAction(req.employee, actionCode))) {
+            req.access = req.employee;
+            return next();
+        }
+
+        return res.status(403).json({
+            message: 'You do not have privilege to open this section.',
+        });
+    };
+}
+
 module.exports = {
     requireScreen: requireSessionScreen,
     requireSessionAction,
+    requireAnySessionAction,
     requireSessionScreen,
 };

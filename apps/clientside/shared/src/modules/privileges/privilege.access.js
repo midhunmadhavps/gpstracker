@@ -7,13 +7,15 @@ export function getSessionActions(employee) {
 }
 
 export function getPrivilegedScreens(employee) {
-	return getSessionActions(employee).map((action) => ({
-		screenKey: action.pageKey || action.userLevel || action.actionCode,
-		screenName: action.actionName || action.userLevel || action.actionCode,
-		actionCode: action.actionCode,
-		userLevel: action.userLevel || null,
-		pageKey: action.pageKey || action.userLevel || action.actionCode,
-	}));
+	return getSessionActions(employee)
+		.filter((action) => action.userLevel)
+		.map((action) => ({
+			screenKey: action.pageKey || action.userLevel || action.actionCode,
+			screenName: action.actionName || action.userLevel || action.actionCode,
+			actionCode: action.actionCode,
+			userLevel: action.userLevel || null,
+			pageKey: action.pageKey || action.userLevel || action.actionCode,
+		}));
 }
 
 export function hasPrivilege(employee, actionCode) {

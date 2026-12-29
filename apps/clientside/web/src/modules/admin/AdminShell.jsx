@@ -6,14 +6,16 @@ import {
 } from '../../../../shared/src/modules/privileges/index.js';
 import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
 import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
+import EmployeesScreen from '../employees/EmployeesScreen.jsx';
 import PlaceholderScreen from './PlaceholderScreen.jsx';
+import { usePopup } from '../popup/index.js';
 import './AdminShell.css';
 
 export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
+	const { showError } = usePopup();
 	const [currentEmployee, setCurrentEmployee] = useState(employee);
 	const screens = getPrivilegedScreens(currentEmployee);
 	const [activeKey, setActiveKey] = useState(screens[0]?.screenKey || '');
-	const [message, setMessage] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	useEffect(() => {
@@ -51,12 +53,11 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 
 	async function handleLogout() {
 		setIsSubmitting(true);
-		setMessage('');
 		try {
 			await logout();
 			onLogout();
 		} catch (error) {
-			setMessage(error.message || 'Unable to sign out. Try again.');
+			showError(error.message || 'Unable to sign out. Try again.');
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -105,7 +106,6 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 				</header>
 
 				<main className="admin-content">
-					{message ? <p className="admin-alert">{message}</p> : null}
 					{!activeScreen ? (
 						<section className="admin-empty">
 							<h2>No privileged screens yet</h2>
@@ -115,6 +115,8 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 						<PrivilegesScreen employee={currentEmployee} />
 					) : activeScreen.screenKey === 'tracking' && hasScreen(currentEmployee, 'tracking') ? (
 						<LiveTrackingScreen />
+					) : activeScreen.screenKey === 'employees' && hasScreen(currentEmployee, 'employees') ? (
+						<EmployeesScreen employee={currentEmployee} />
 					) : activeScreen.screenKey === 'dashboard' ? (
 						<section className="dashboard-grid">
 							<article className="stat-card">

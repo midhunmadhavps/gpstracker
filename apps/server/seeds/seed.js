@@ -87,23 +87,27 @@ async function seedDatabase() {
         );
 
         await pool.execute(
-            `INSERT INTO dj_employee (name, email, category_id, password_hash)
-             VALUES (?, ?, ?, ?)
+            `INSERT INTO dj_employee (name, email, phone, address, category_id, password_hash)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
+                phone = VALUES(phone),
+                address = VALUES(address),
                 category_id = VALUES(category_id),
                 password_hash = VALUES(password_hash)`,
-            ['Midhun', 'midhun@gmail.com', itGroupId, itPasswordHash]
+            ['Midhun', 'midhun@gmail.com', '+91 98765 41003', 'Kochi, Kerala', itGroupId, itPasswordHash]
         );
 
         await pool.execute(
-            `INSERT INTO dj_employee (name, email, category_id, password_hash)
-             VALUES (?, ?, ?, ?)
+            `INSERT INTO dj_employee (name, email, phone, address, category_id, password_hash)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
+                phone = VALUES(phone),
+                address = VALUES(address),
                 category_id = VALUES(category_id),
                 password_hash = VALUES(password_hash)`,
-            ['Vinay', 'vinay@gmail.com', itGroupId, itPasswordHash]
+            ['Vinay', 'vinay@gmail.com', '+91 98765 41010', 'Kochi, Kerala', itGroupId, itPasswordHash]
         );
 
         // 3. Seed clients

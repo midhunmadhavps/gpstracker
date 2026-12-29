@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getLiveLocations, getVisitTrail } from '../../api/tracking.js';
+import { usePopup } from '../popup/index.js';
 import './LiveTrackingScreen.css';
 
 function formatTime(value) {
@@ -15,11 +16,20 @@ function mapsUrl(latitude, longitude) {
 }
 
 export default function LiveTrackingScreen() {
+	const { showError } = usePopup();
+	const lastErrorRef = useRef('');
 	const [locations, setLocations] = useState([]);
 	const [selectedVisitId, setSelectedVisitId] = useState(null);
 	const [trail, setTrail] = useState([]);
-	const [message, setMessage] = useState('');
 	const [isLoading, setIsLoading] = useState(true);
+
+	function reportError(nextMessage) {
+		if (lastErrorRef.current === nextMessage) {
+			return;
+		}
+		lastErrorRef.current = nextMessage;
+		showError(nextMessage);
+	}
 
 	useEffect(() => {
 		let isMounted = true;
@@ -31,10 +41,10 @@ export default function LiveTrackingScreen() {
 					return;
 				}
 				setLocations(data.locations || []);
-				setMessage('');
+				lastErrorRef.current = '';
 			} catch (error) {
 				if (isMounted) {
-					setMessage(error.message || 'Unable to load live locations.');
+					reportError(error.message || 'Unable to load live locations.');
 				}
 			} finally {
 				if (isMounted) {
@@ -68,7 +78,7 @@ export default function LiveTrackingScreen() {
 				}
 			} catch (error) {
 				if (isMounted) {
-					setMessage(error.message || 'Unable to load the visit trail.');
+					reportError(error.message || 'Unable to load the visit trail.');
 				}
 			}
 		}
@@ -92,7 +102,6 @@ export default function LiveTrackingScreen() {
 				<span>{locations.length} active</span>
 			</div>
 
-			{message ? <p className="tracking-alert">{message}</p> : null}
 			{isLoading ? <p>Loading live locations...</p> : null}
 
 			{!isLoading && !locations.length ? (

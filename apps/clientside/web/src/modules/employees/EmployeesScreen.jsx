@@ -1,0 +1,491 @@
+import { useEffect, useMemo, useState } from 'react';
+import { hasPrivilege } from '../../../../shared/src/modules/privileges/index.js';
+import { createEmployee, getEmployeeCategories, getEmployees, updateEmployee } from '../../api/employees.js';
+import { usePopup } from '../popup/index.js';
+import './EmployeesScreen.css';
+
+const PAGE_SIZE = 5;
+
+const emptyForm = {
+	name: '',
+	dob: '',
+	email: '',
+	phone: '',
+	address: '',
+	categoryId: '',
+	isActive: true,
+};
+
+function displayValue(value) {
+	return value ? value : '—';
+}
+
+function formatDob(value) {
+	if (!value) {
+		return '—';
+	}
+
+	const [year, month, day] = String(value).split('-');
+	if (!year || !month || !day) {
+		return value;
+	}
+
+	return `${day}/${month}/${year}`;
+}
+
+function buildEmployeePassword(name, dob) {
+	const firstName = String(name || '').trim().split(/\s+/)[0] || '';
+	const normalizedName = firstName
+		? firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase()
+		: '';
+	const [year, month, day] = String(dob || '').split('-');
+	if (!normalizedName || !year || !month || !day) {
+		return '';
+	}
+
+	return `${normalizedName}${day}${month}${year}`;
+}
+
+function EyeIcon({ hidden }) {
+	return (
+		<svg aria-hidden="true" className="employees-eye-icon" fill="none" viewBox="0 0 24 24">
+			{hidden ? (
+				<>
+					<path d="M3 3l18 18" />
+					<path d="M10.6 10.6A2 2 0 0012 14a2 2 0 001.4-.6" />
+					<path d="M9.9 5.1A10.8 10.8 0 0112 5c5 0 9.3 3.1 11 7.5a12.3 12.3 0 01-4.2 5.1" />
+					<path d="M6.1 6.1A12.4 12.4 0 001 12.5C2.7 16.9 7 20 12 20a10.8 10.8 0 004.1-.8" />
+				</>
+			) : (
+				<>
+					<path d="M1 12.5C2.7 8.1 7 5 12 5s9.3 3.1 11 7.5C21.3 16.9 17 20 12 20S2.7 16.9 1 12.5z" />
+					<circle cx="12" cy="12.5" r="3" />
+				</>
+			)}
+		</svg>
+	);
+}
+
+export default function EmployeesScreen({ employee }) {
+	const { showSuccess, showError } = usePopup();
+	const canAddEmployee = hasPrivilege(employee, 'add_employee_privilege');
+	const canEditEmployee = hasPrivilege(employee, 'edit_employee_privilege');
+	const [employees, setEmployees] = useState([]);
+	const [categories, setCategories] = useState([]);
+	const [query, setQuery] = useState('');
+	const [page, setPage] = useState(1);
+	const [total, setTotal] = useState(0);
+	const [totalPages, setTotalPages] = useState(1);
+	const [isLoading, setIsLoading] = useState(true);
+	const [isSaving, setIsSaving] = useState(false);
+	const [showForm, setShowForm] = useState(false);
+	const [formMode, setFormMode] = useState('add');
+	const [editingEmployeeId, setEditingEmployeeId] = useState(null);
+	const [showPassword, setShowPassword] = useState(true);
+	const [form, setForm] = useState(emptyForm);
+	const generatedPassword = buildEmployeePassword(form.name, form.dob);
+
+	async function loadEmployees(nextPage = page, nextQuery = query) {
+		const data = await getEmployees({
+			page: nextPage,
+			pageSize: PAGE_SIZE,
+			search: nextQuery.trim(),
+		});
+		setEmployees(data.employees || []);
+		setTotal(data.total || 0);
+		setTotalPages(data.totalPages || 1);
+		setPage(data.page || nextPage);
+		return data;
+	}
+
+	useEffect(() => {
+		let isMounted = true;
+		const timer = setTimeout(() => {
+			setIsLoading(true);
+			loadEmployees(page, query)
+				.catch((error) => {
+					if (isMounted) {
+						showError(error.message || 'Unable to load employees.');
+					}
+				})
+				.finally(() => {
+					if (isMounted) {
+						setIsLoading(false);
+					}
+				});
+		}, query ? 250 : 0);
+
+		return () => {
+			isMounted = false;
+			clearTimeout(timer);
+		};
+	}, [page, query]);
+
+	const pageLabel = useMemo(() => {
+		if (!total) {
+			return '0 employees';
+		}
+		const from = (page - 1) * PAGE_SIZE + 1;
+		const to = Math.min(page * PAGE_SIZE, total);
+		return `Showing ${from}-${to} of ${total}`;
+	}, [page, total]);
+
+	async function loadCategories() {
+		const categoryData = await getEmployeeCategories();
+		const nextCategories = categoryData.categories || [];
+		setCategories(nextCategories);
+		return { nextCategories };
+	}
+
+	async function openForm() {
+		if (!canAddEmployee) {
+			return;
+		}
+
+		setShowPassword(true);
+		setFormMode('add');
+		setEditingEmployeeId(null);
+
+		try {
+			const { nextCategories } = await loadCategories();
+			setForm({
+				...emptyForm,
+				categoryId: nextCategories[0] ? String(nextCategories[0].categoryId) : '',
+			});
+			setShowForm(true);
+		} catch (error) {
+			showError(error.message || 'Unable to open the add employee form.');
+		}
+	}
+
+	async function openEditForm(item) {
+		if (!canEditEmployee) {
+			return;
+		}
+
+		setFormMode('edit');
+		setEditingEmployeeId(item.employeeId);
+
+		try {
+			const { nextCategories } = await loadCategories();
+			setForm({
+				name: item.name || '',
+				dob: item.dob || '',
+				email: item.email || '',
+				phone: item.phone || '',
+				address: item.address || '',
+				categoryId: item.categoryId ? String(item.categoryId) : (nextCategories[0] ? String(nextCategories[0].categoryId) : ''),
+				isActive: Boolean(item.isActive),
+			});
+			setShowForm(true);
+		} catch (error) {
+			showError(error.message || 'Unable to open the edit employee form.');
+		}
+	}
+
+	function closeForm() {
+		if (isSaving) {
+			return;
+		}
+		setShowForm(false);
+		setEditingEmployeeId(null);
+	}
+
+	function updateField(field, value) {
+		setForm((current) => ({ ...current, [field]: value }));
+	}
+
+	function updateQuery(value) {
+		setQuery(value);
+		setPage(1);
+	}
+
+	async function handleSubmit(event) {
+		event.preventDefault();
+
+		if (formMode === 'add' && !canAddEmployee) {
+			showError('You do not have privilege to add an employee.');
+			return;
+		}
+
+		if (formMode === 'edit' && !canEditEmployee) {
+			showError('You do not have privilege to edit an employee.');
+			return;
+		}
+
+		if (!form.name.trim() || !form.dob || !form.email.trim() || !form.categoryId) {
+			showError('Enter name, date of birth, mail ID, and category to continue.');
+			return;
+		}
+
+		if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
+			showError('Enter a valid mail ID.');
+			return;
+		}
+
+		setIsSaving(true);
+
+		try {
+			if (formMode === 'edit') {
+				await updateEmployee(editingEmployeeId, {
+					name: form.name.trim(),
+					dob: form.dob,
+					email: form.email.trim(),
+					phone: form.phone.trim(),
+					address: form.address.trim(),
+					categoryId: Number(form.categoryId),
+					isActive: Boolean(form.isActive),
+				});
+				await loadEmployees(page, query);
+				setShowForm(false);
+				setEditingEmployeeId(null);
+				showSuccess(form.isActive ? 'Employee updated.' : 'Employee disabled.');
+				return;
+			}
+
+			const data = await createEmployee({
+				name: form.name.trim(),
+				dob: form.dob,
+				email: form.email.trim(),
+				phone: form.phone.trim(),
+				address: form.address.trim(),
+				categoryId: Number(form.categoryId),
+			});
+			await loadEmployees(1, query);
+			setPage(1);
+			setShowForm(false);
+			showSuccess({
+				title: 'Employee added',
+				message: 'Share these login details with the new employee.',
+				details: [
+					{ label: 'Mail ID', value: data.employee?.email || form.email.trim() },
+					{ label: 'Default password', value: data.password || generatedPassword },
+				],
+			});
+		} catch (error) {
+			showError(error.details?.[0] || error.message || 'Unable to save employee.');
+		} finally {
+			setIsSaving(false);
+		}
+	}
+
+	const canShowForm = showForm && ((formMode === 'add' && canAddEmployee) || (formMode === 'edit' && canEditEmployee));
+
+	return (
+		<section className="employees-screen">
+			<div className="employees-header">
+				<div>
+					<h2>All employees</h2>
+					<p>{total} employee{total === 1 ? '' : 's'} in the directory.</p>
+				</div>
+				<div className="employees-header-actions">
+					<input
+						className="employees-search"
+						placeholder="Search name, DOB, mail ID, number, address, or category"
+						type="search"
+						value={query}
+						onChange={(event) => updateQuery(event.target.value)}
+					/>
+					{canAddEmployee ? (
+						<button className="employees-add-button" type="button" onClick={openForm}>
+							Add Employee
+						</button>
+					) : null}
+				</div>
+			</div>
+
+			{isLoading ? <p className="employees-empty">Loading employees...</p> : null}
+
+			{!isLoading && employees.length === 0 ? (
+				<p className="employees-empty">{query ? 'No employees match this search.' : 'No employees found.'}</p>
+			) : null}
+
+			{!isLoading && employees.length > 0 ? (
+				<div className="employees-table-wrap">
+					<table className="employees-table">
+						<thead>
+							<tr>
+								<th>ID number</th>
+								<th>Name</th>
+								<th>DOB</th>
+								<th>Mail ID</th>
+								<th>Number</th>
+								<th>Address</th>
+								<th>Category</th>
+								<th>Active</th>
+								{canEditEmployee ? <th>Edit</th> : null}
+							</tr>
+						</thead>
+						<tbody>
+							{employees.map((item) => (
+								<tr key={item.employeeId}>
+									<td>{displayValue(item.idNumber)}</td>
+									<td>{displayValue(item.name)}</td>
+									<td>{formatDob(item.dob)}</td>
+									<td>{displayValue(item.email)}</td>
+									<td>{displayValue(item.phone)}</td>
+									<td>{displayValue(item.address)}</td>
+									<td>
+										<span className="employees-category">{displayValue(item.categoryName)}</span>
+									</td>
+									<td>
+										<span className={item.isActive ? 'employees-status enable' : 'employees-status disable'}>
+											{item.isActive ? 'Enable' : 'Disable'}
+										</span>
+									</td>
+									{canEditEmployee ? (
+										<td>
+											<button className="employees-edit-button" type="button" onClick={() => openEditForm(item)}>
+												Edit
+											</button>
+										</td>
+									) : null}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : null}
+
+			{!isLoading && total > 0 ? (
+				<div className="employees-pager">
+					<span>{pageLabel}</span>
+					<div className="employees-pager-actions">
+						<button
+							className="employees-cancel-button"
+							disabled={page <= 1}
+							type="button"
+							onClick={() => setPage((current) => Math.max(1, current - 1))}
+						>
+							Previous
+						</button>
+						<span>Page {page} of {totalPages}</span>
+						<button
+							className="employees-cancel-button"
+							disabled={page >= totalPages}
+							type="button"
+							onClick={() => setPage((current) => current + 1)}
+						>
+							Next
+						</button>
+					</div>
+				</div>
+			) : null}
+
+			{canShowForm ? (
+				<div className="employees-modal-backdrop" onClick={closeForm}>
+					<div
+						aria-labelledby="employee-form-title"
+						aria-modal="true"
+						className="employees-modal"
+						role="dialog"
+						onClick={(event) => event.stopPropagation()}
+					>
+						<div className="employees-modal-head">
+							<h3 id="employee-form-title">
+								{formMode === 'edit' ? 'Edit Employee' : 'Add Employee'}
+							</h3>
+							<button className="employees-modal-close" type="button" onClick={closeForm}>
+								Close
+							</button>
+						</div>
+
+						<form className="employees-form" onSubmit={handleSubmit}>
+								<label>
+									Name
+									<input
+										value={form.name}
+										onChange={(event) => updateField('name', event.target.value)}
+									/>
+								</label>
+								<label>
+									Date of birth
+									<input
+										type="date"
+										value={form.dob}
+										onChange={(event) => updateField('dob', event.target.value)}
+									/>
+								</label>
+								<label>
+									Mail ID
+									<input
+										type="email"
+										value={form.email}
+										onChange={(event) => updateField('email', event.target.value)}
+									/>
+								</label>
+								<label>
+									Number
+									<input
+										value={form.phone}
+										onChange={(event) => updateField('phone', event.target.value)}
+									/>
+								</label>
+								<label>
+									Address
+									<input
+										value={form.address}
+										onChange={(event) => updateField('address', event.target.value)}
+									/>
+								</label>
+								<label>
+									Category
+									<select
+										value={form.categoryId}
+										onChange={(event) => updateField('categoryId', event.target.value)}
+									>
+										<option value="">Select category</option>
+										{categories.map((category) => (
+											<option key={category.categoryId} value={category.categoryId}>
+												{category.categoryName}
+											</option>
+										))}
+									</select>
+								</label>
+								{formMode === 'edit' ? (
+									<label>
+										Active
+										<select
+											value={form.isActive ? 'enable' : 'disable'}
+											onChange={(event) => updateField('isActive', event.target.value === 'enable')}
+										>
+											<option value="enable">Enable</option>
+											<option value="disable">Disable</option>
+										</select>
+									</label>
+								) : (
+									<label>
+										Password
+										<div className="employees-password-field">
+											<input
+												readOnly
+												type={showPassword ? 'text' : 'password'}
+												value={generatedPassword}
+												placeholder="First name + date of birth"
+											/>
+											<button
+												aria-label={showPassword ? 'Hide password' : 'Show password'}
+												className="employees-password-toggle"
+												type="button"
+												onClick={() => setShowPassword((current) => !current)}
+											>
+												<EyeIcon hidden={showPassword} />
+											</button>
+										</div>
+									</label>
+								)}
+								<div className="employees-form-actions">
+									<button className="employees-cancel-button" type="button" onClick={closeForm}>
+										Cancel
+									</button>
+									<button className="employees-add-button" type="submit" disabled={isSaving}>
+										{isSaving ? 'Saving...' : formMode === 'edit' ? 'Save changes' : 'Create employee'}
+									</button>
+								</div>
+							</form>
+					</div>
+				</div>
+			) : null}
+		</section>
+	);
+}

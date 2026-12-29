@@ -206,6 +206,25 @@ async function migratePrivilegeSchema(connection) {
     await addColumn(connection, 'dj_employee_group', 'is_super_admin', 'BOOLEAN NOT NULL DEFAULT FALSE');
     await addColumn(connection, 'dj_employee', 'is_active', 'BOOLEAN NOT NULL DEFAULT TRUE');
     await addColumn(connection, 'dj_employee', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
+    await addColumn(connection, 'dj_employee', 'dob', 'DATE NULL AFTER name');
+    await addColumn(connection, 'dj_employee', 'phone', 'VARCHAR(30) NULL AFTER email');
+    await addColumn(connection, 'dj_employee', 'address', 'VARCHAR(500) NULL AFTER phone');
+
+    const employeeContacts = [
+        ['admin@example.com', '+91 98765 41001', 'Kochi, Kerala'],
+        ['midhun@gmail.com', '+91 98765 41003', 'Kochi, Kerala'],
+        ['vinay@gmail.com', '+91 98765 41010', 'Kochi, Kerala'],
+    ];
+
+    for (const [email, phone, address] of employeeContacts) {
+        await connection.query(
+            `UPDATE dj_employee
+             SET phone = COALESCE(NULLIF(phone, ''), ?),
+                 address = COALESCE(NULLIF(address, ''), ?)
+             WHERE email = ?`,
+            [phone, address, email]
+        );
+    }
 }
 
 async function dropUnusedScreenTables(connection) {

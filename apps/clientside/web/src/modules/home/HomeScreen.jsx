@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { logout } from '../../api/auth.js';
+import { usePopup } from '../popup/index.js';
 import './HomeScreen.css';
 
 export default function HomeScreen({ employee, onLogout }) {
-	const [message, setMessage] = useState('');
+	const { showError } = usePopup();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	async function handleLogout() {
 		setIsSubmitting(true);
-		setMessage('');
 
 		try {
 			await logout();
 			onLogout();
 		} catch (error) {
-			setMessage(error.message || 'Unable to sign out. Try again.');
+			showError(error.message || 'Unable to sign out. Try again.');
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -33,7 +33,6 @@ export default function HomeScreen({ employee, onLogout }) {
 				<h1>{employee?.name ? `Hello, ${employee.name}` : 'Hello'}</h1>
 				<p className="home-email">{employee?.email}</p>
 				{employee?.categoryName ? <p className="home-category">{employee.categoryName}</p> : null}
-				{message ? <p className="home-message">{message}</p> : null}
 			</section>
 		</main>
 	);

@@ -8,6 +8,7 @@ import {
 	updatePrivilegeUser,
 	updateRole,
 } from '../../api/privileges.js';
+import { usePopup } from '../popup/index.js';
 import './PrivilegesScreen.css';
 
 function toRoleKey(name) {
@@ -15,14 +16,13 @@ function toRoleKey(name) {
 }
 
 export default function PrivilegesScreen({ employee }) {
+	const { showSuccess, showError } = usePopup();
 	const isSuperAdmin = Boolean(employee?.isSuperAdmin);
 	const [catalog, setCatalog] = useState({ screens: [], actions: [], roles: [], users: [] });
 	const [selectedRoleId, setSelectedRoleId] = useState(null);
 	const [draftActionIds, setDraftActionIds] = useState([]);
 	const [tab, setTab] = useState('roles');
 	const [query, setQuery] = useState('');
-	const [message, setMessage] = useState('');
-	const [error, setError] = useState('');
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [roleForm, setRoleForm] = useState({ roleName: '', roleKey: '', description: '' });
@@ -45,7 +45,6 @@ export default function PrivilegesScreen({ employee }) {
 
 	async function loadCatalog(keepRoleId = selectedRoleId) {
 		setLoading(true);
-		setError('');
 		try {
 			const data = await getPrivilegeCatalog();
 			setCatalog(data);
@@ -53,7 +52,7 @@ export default function PrivilegesScreen({ employee }) {
 			setSelectedRoleId(nextRole?.roleId || null);
 			setDraftActionIds(nextRole?.actionIds || nextRole?.screenIds || []);
 		} catch (loadError) {
-			setError(loadError.message || 'Unable to load roles and privileges.');
+			showError(loadError.message || 'Unable to load roles and privileges.');
 		} finally {
 			setLoading(false);
 		}
@@ -66,8 +65,6 @@ export default function PrivilegesScreen({ employee }) {
 	function selectRole(role) {
 		setSelectedRoleId(role.roleId);
 		setDraftActionIds(role.actionIds || role.screenIds || []);
-		setMessage('');
-		setError('');
 	}
 
 	function toggleAction(actionId) {
@@ -75,7 +72,7 @@ export default function PrivilegesScreen({ employee }) {
 			return;
 		}
 		if (!isSuperAdmin && privilegeAction && actionId === privilegeAction.actionId) {
-			setError('Only Super Admin can change the Roles & Privileges screen.');
+			showError('Only Super Admin can change the Roles & Privileges screen.');
 			return;
 		}
 		setDraftActionIds((current) => (
@@ -88,7 +85,6 @@ export default function PrivilegesScreen({ employee }) {
 	async function handleCreateRole(event) {
 		event.preventDefault();
 		setSaving(true);
-		setError('');
 		try {
 			const payload = {
 				roleName: roleForm.roleName.trim(),
@@ -98,10 +94,10 @@ export default function PrivilegesScreen({ employee }) {
 			const data = await createRole(payload);
 			setRoleForm({ roleName: '', roleKey: '', description: '' });
 			setShowRoleForm(false);
-			setMessage('Role created. Now choose the screens this role can open.');
+			showSuccess('Role created. Now choose the screens this role can open.');
 			await loadCatalog(data.roleId);
 		} catch (saveError) {
-			setError(saveError.message || 'Unable to create role.');
+			showError(saveError.message || 'Unable to create role.');
 		} finally {
 			setSaving(false);
 		}
@@ -112,13 +108,12 @@ export default function PrivilegesScreen({ employee }) {
 			return;
 		}
 		setSaving(true);
-		setError('');
 		try {
 			await saveRoleScreens(selectedRole.roleId, draftActionIds);
-			setMessage(`Privileges saved for ${selectedRole.roleName}.`);
+			showSuccess(`Privileges saved for ${selectedRole.roleName}.`);
 			await loadCatalog(selectedRole.roleId);
 		} catch (saveError) {
-			setError(saveError.message || 'Unable to save privileges.');
+			showError(saveError.message || 'Unable to save privileges.');
 		} finally {
 			setSaving(false);
 		}
@@ -126,13 +121,12 @@ export default function PrivilegesScreen({ employee }) {
 
 	async function handleToggleRole(role) {
 		setSaving(true);
-		setError('');
 		try {
 			await updateRole(role.roleId, { isActive: !role.isActive });
-			setMessage(`${role.roleName} is now ${role.isActive ? 'inactive' : 'active'}.`);
+			showSuccess(`${role.roleName} is now ${role.isActive ? 'inactive' : 'active'}.`);
 			await loadCatalog(role.roleId);
 		} catch (saveError) {
-			setError(saveError.message || 'Unable to update role.');
+			showError(saveError.message || 'Unable to update role.');
 		} finally {
 			setSaving(false);
 		}
@@ -141,7 +135,6 @@ export default function PrivilegesScreen({ employee }) {
 	async function handleCreateUser(event) {
 		event.preventDefault();
 		setSaving(true);
-		setError('');
 		try {
 			const data = await createPrivilegeUser({
 				name: userForm.name.trim(),
@@ -157,10 +150,10 @@ export default function PrivilegesScreen({ employee }) {
 			});
 			setUserForm({ name: '', email: '', roleId: selectedRoleId ? String(selectedRoleId) : '' });
 			setShowUserForm(false);
-			setMessage('Person added. Share the generated password.');
+			showSuccess('Person added. Share the generated password.');
 			await loadCatalog(selectedRoleId);
 		} catch (saveError) {
-			setError(saveError.message || 'Unable to add person.');
+			showError(saveError.message || 'Unable to add person.');
 		} finally {
 			setSaving(false);
 		}
@@ -168,7 +161,6 @@ export default function PrivilegesScreen({ employee }) {
 
 	async function handleResetPassword(user) {
 		setSaving(true);
-		setError('');
 		try {
 			const data = await resetPrivilegePassword(user.userId);
 			setCredentials({
@@ -178,9 +170,9 @@ export default function PrivilegesScreen({ employee }) {
 				emailSent: data.emailSent,
 				emailMessage: data.emailMessage,
 			});
-			setMessage(`New password generated for ${user.email}.`);
+			showSuccess(`New password generated for ${user.email}.`);
 		} catch (saveError) {
-			setError(saveError.message || 'Unable to reset password.');
+			showError(saveError.message || 'Unable to reset password.');
 		} finally {
 			setSaving(false);
 		}
@@ -188,13 +180,12 @@ export default function PrivilegesScreen({ employee }) {
 
 	async function handleToggleUser(user) {
 		setSaving(true);
-		setError('');
 		try {
 			await updatePrivilegeUser(user.userId, { isActive: !user.isActive });
-			setMessage(`${user.email} is now ${user.isActive ? 'inactive' : 'active'}.`);
+			showSuccess(`${user.email} is now ${user.isActive ? 'inactive' : 'active'}.`);
 			await loadCatalog(selectedRoleId);
 		} catch (saveError) {
-			setError(saveError.message || 'Unable to update person.');
+			showError(saveError.message || 'Unable to update person.');
 		} finally {
 			setSaving(false);
 		}
@@ -203,9 +194,9 @@ export default function PrivilegesScreen({ employee }) {
 	async function copyText(value) {
 		try {
 			await navigator.clipboard.writeText(value);
-			setMessage('Copied to clipboard.');
+			showSuccess('Copied to clipboard.');
 		} catch {
-			setMessage(value);
+			showSuccess(value);
 		}
 	}
 
@@ -244,9 +235,6 @@ export default function PrivilegesScreen({ employee }) {
 					</button>
 				</div>
 			</div>
-
-			{message ? <p className="privilege-success">{message}</p> : null}
-			{error ? <p className="privilege-error">{error}</p> : null}
 
 			{credentials ? (
 				<aside className="credential-card">

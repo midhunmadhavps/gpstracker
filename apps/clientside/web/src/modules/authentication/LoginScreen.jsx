@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { login } from '../../api/auth.js';
+import { usePopup } from '../popup/index.js';
 import './LoginScreen.css';
 
 function PeopleIcon() {
@@ -37,28 +38,27 @@ function EyeIcon({ hidden }) {
 }
 
 export default function LoginScreen({ onSignedIn }) {
+	const { showError, showInfo } = usePopup();
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
 	const [rememberMe, setRememberMe] = useState(false);
-	const [message, setMessage] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	async function handleSubmit(event) {
 		event.preventDefault();
 
 		if (!email.trim() || !password) {
-			setMessage('Enter your email and password to continue.');
+			showError('Enter your email and password to continue.');
 			return;
 		}
 
 		if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-			setMessage('Enter a valid email address.');
+			showError('Enter a valid email address.');
 			return;
 		}
 
 		setIsSubmitting(true);
-		setMessage('');
 
 		try {
 			const data = await login({
@@ -69,7 +69,7 @@ export default function LoginScreen({ onSignedIn }) {
 			setPassword('');
 			onSignedIn?.(data.employee);
 		} catch (error) {
-			setMessage(error.message || 'Unable to sign in. Try again.');
+			showError(error.message || 'Unable to sign in. Try again.');
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -113,7 +113,6 @@ export default function LoginScreen({ onSignedIn }) {
 										value={email}
 										onChange={(event) => {
 											setEmail(event.target.value);
-											setMessage('');
 										}}
 									/>
 								</div>
@@ -130,7 +129,6 @@ export default function LoginScreen({ onSignedIn }) {
 											value={password}
 											onChange={(event) => {
 												setPassword(event.target.value);
-												setMessage('');
 											}}
 										/>
 										<button
@@ -157,13 +155,11 @@ export default function LoginScreen({ onSignedIn }) {
 									<button
 										className="forgot-link"
 										type="button"
-										onClick={() => setMessage('Ask Super Admin to reset your password from Roles & Privileges.')}
+										onClick={() => showInfo('Ask Super Admin to reset your password from Roles & Privileges.')}
 									>
 										Forgot password?
 									</button>
 								</div>
-
-								{message && <p aria-live="polite" className="form-message">{message}</p>}
 
 								<button className="submit-button" type="submit" disabled={isSubmitting}>
 									{isSubmitting ? 'Signing in...' : 'Sign in'}
