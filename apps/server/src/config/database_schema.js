@@ -71,6 +71,25 @@ const tableStatements = [
             ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+    // 5b. Login session with privilege action codes captured at sign-in
+    `CREATE TABLE IF NOT EXISTS dj_employee_session (
+        session_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        employee_id BIGINT UNSIGNED NOT NULL,
+        client_app VARCHAR(20) NOT NULL,
+        session_token CHAR(64) NOT NULL,
+        action_codes JSON NOT NULL,
+        actions_json JSON NOT NULL,
+        expires_at DATETIME NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (session_id),
+        UNIQUE KEY uq_dj_employee_session_token (session_token),
+        KEY idx_dj_employee_session_employee (employee_id),
+        CONSTRAINT fk_dj_employee_session_employee
+            FOREIGN KEY (employee_id)
+            REFERENCES dj_employee (employee_id)
+            ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
     // 6. Clients
     `CREATE TABLE IF NOT EXISTS dj_clients (
         client_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -153,38 +172,6 @@ const tableStatements = [
             ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    // 7. Admin screens that can be granted as privileges
-    `CREATE TABLE IF NOT EXISTS dj_admin_screen (
-        screen_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-        screen_key VARCHAR(80) NOT NULL,
-        screen_name VARCHAR(150) NOT NULL,
-        route_path VARCHAR(120) NOT NULL,
-        description VARCHAR(500) NULL,
-        sort_order INT UNSIGNED NOT NULL DEFAULT 0,
-        is_active BOOLEAN NOT NULL DEFAULT TRUE,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (screen_id),
-        UNIQUE KEY uq_dj_admin_screen_key (screen_key)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
-
-    // 8. Role to screen privilege mapping
-    `CREATE TABLE IF NOT EXISTS dj_role_screen (
-        role_screen_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-        role_id BIGINT UNSIGNED NOT NULL,
-        screen_id BIGINT UNSIGNED NOT NULL,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (role_screen_id),
-        UNIQUE KEY uq_dj_role_screen (role_id, screen_id),
-        CONSTRAINT fk_dj_role_screen_role
-            FOREIGN KEY (role_id)
-            REFERENCES dj_employee_group (id)
-            ON DELETE CASCADE,
-        CONSTRAINT fk_dj_role_screen_screen
-            FOREIGN KEY (screen_id)
-            REFERENCES dj_admin_screen (screen_id)
-            ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 module.exports = {

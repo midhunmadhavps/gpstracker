@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getCurrentEmployee, logout } from '../../api/auth.js';
 import {
-	canManagePrivileges,
-	canOpenTracking,
 	getPrivilegedScreens,
+	hasScreen,
 } from '../../../../shared/src/modules/privileges/index.js';
 import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
 import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
@@ -112,9 +111,9 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 							<h2>No privileged screens yet</h2>
 							<p>Ask Super Admin to assign screens to your role.</p>
 						</section>
-					) : activeScreen.screenKey === 'privileges' && canManagePrivileges(currentEmployee) ? (
+					) : activeScreen.screenKey === 'privileges' && hasScreen(currentEmployee, 'privileges') ? (
 						<PrivilegesScreen employee={currentEmployee} />
-					) : activeScreen.screenKey === 'tracking' && canOpenTracking(currentEmployee) ? (
+					) : activeScreen.screenKey === 'tracking' && hasScreen(currentEmployee, 'tracking') ? (
 						<LiveTrackingScreen />
 					) : activeScreen.screenKey === 'dashboard' ? (
 						<section className="dashboard-grid">

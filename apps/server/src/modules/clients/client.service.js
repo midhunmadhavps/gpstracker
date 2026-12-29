@@ -181,9 +181,9 @@ async function startClientVisit(clientId, employeeId, employee, location = {}) {
 }
 
 function canViewLiveTracking(employee) {
-    return Boolean(employee?.isSuperAdmin)
-        || employee?.screenKeys?.includes('tracking')
-        || employee?.actionCodes?.includes('tracking_privilege');
+    return (employee?.actions || []).some(
+        (item) => item.pageKey === 'tracking' || item.userLevel === 'tracking' || item.actionCode === 'tracking'
+    );
 }
 
 function toPublicLocation(row) {

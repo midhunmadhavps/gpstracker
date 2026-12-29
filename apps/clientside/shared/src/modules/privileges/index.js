@@ -1,13 +1,7 @@
 export {
-	ACTION_SCREEN_MAP,
-	PRIVILEGE_ACTIONS,
-	screenKeyFromActionCode,
-} from './privilege.actions.js';
-
-export {
-	canManagePrivileges,
-	canOpenTracking,
 	getActionCodes,
 	getPrivilegedScreens,
+	getSessionActions,
 	hasPrivilege,
+	hasScreen,
 } from './privilege.access.js';

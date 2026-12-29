@@ -49,7 +49,49 @@ async function findEmployeeById(employeeId) {
     return rows[0] || null;
 }
 
+async function createSession({ employeeId, clientApp, sessionToken, actionCodes, actions, expiresAt }) {
+    await pool.execute(
+        `INSERT INTO dj_employee_session
+            (employee_id, client_app, session_token, action_codes, actions_json, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+            employeeId,
+            clientApp,
+            sessionToken,
+            JSON.stringify(actionCodes || []),
+            JSON.stringify(actions || []),
+            expiresAt,
+        ]
+    );
+}
+
+async function findSession(sessionToken) {
+    const [rows] = await pool.execute(
+        `SELECT session_id, employee_id, client_app, session_token, action_codes, actions_json, expires_at
+         FROM dj_employee_session
+         WHERE session_token = ?
+           AND expires_at > NOW()
+         LIMIT 1`,
+        [sessionToken]
+    );
+    return rows[0] || null;
+}
+
+async function deleteSession(sessionToken) {
+    if (!sessionToken) {
+        return;
+    }
+
+    await pool.execute(
+        'DELETE FROM dj_employee_session WHERE session_token = ?',
+        [sessionToken]
+    );
+}
+
 module.exports = {
     findEmployeeByEmail,
     findEmployeeById,
+    createSession,
+    findSession,
+    deleteSession,
 };

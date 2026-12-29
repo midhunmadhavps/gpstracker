@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const authModel = require('./auth.model');
@@ -47,6 +48,42 @@ function toPublicEmployee(employee, access = {}) {
         screens: access.screens || [],
         screenKeys: access.screenKeys || [],
         actionCodes: access.actionCodes || [],
+        actions: access.actions || [],
+    };
+}
+
+function parseJson(value, fallback) {
+    if (Array.isArray(value)) {
+        return value;
+    }
+
+    if (typeof value === 'string') {
+        try {
+            return JSON.parse(value);
+        } catch {
+            return fallback;
+        }
+    }
+
+    return fallback;
+}
+
+function accessFromSession(session) {
+    const actions = parseJson(session.actions_json, []);
+    const actionCodes = parseJson(session.action_codes, []);
+    const screens = actions.map((action) => ({
+        screenKey: action.pageKey || action.userLevel || action.actionCode,
+        screenName: action.actionName || action.userLevel || action.actionCode,
+        actionCode: action.actionCode,
+        userLevel: action.userLevel || null,
+        pageKey: action.pageKey || action.userLevel || action.actionCode,
+    }));
+
+    return {
+        actionCodes,
+        actions,
+        screens,
+        screenKeys: screens.map((screen) => screen.screenKey),
     };
 }
 
@@ -57,12 +94,13 @@ function isInactive(employee) {
         || employee.role_active === false;
 }
 
-function createAccessToken(employee) {
+function createAccessToken(employee, sessionToken) {
     return jwt.sign(
         {
             sub: String(employee.employee_id || employee.employeeId),
             email: employee.email,
             type: 'access',
+            sid: sessionToken,
         },
         getJwtSecret(),
         {
@@ -71,13 +109,14 @@ function createAccessToken(employee) {
     );
 }
 
-function createRefreshToken(employee, rememberMe) {
+function createRefreshToken(employee, rememberMe, sessionToken) {
     return jwt.sign(
         {
             sub: String(employee.employee_id || employee.employeeId),
             email: employee.email,
             rememberMe: Boolean(rememberMe),
             type: 'refresh',
+            sid: sessionToken,
         },
         getJwtSecret(),
         {
@@ -114,21 +153,39 @@ function verifyToken(token, expectedType) {
     }
 }
 
-async function issueTokens(employee, rememberMe) {
-    const access = await privilegeService.getAccessForEmployee(
-        employee.employee_id || employee.employeeId
-    );
+async function issueTokens(employee, rememberMe, clientApp, existingSession) {
+    const sessionToken = existingSession?.session_token || crypto.randomBytes(32).toString('hex');
+    const access = existingSession
+        ? {
+            isSuperAdmin: Boolean(employee.is_super_admin),
+            ...accessFromSession(existingSession),
+        }
+        : await privilegeService.getAccessForEmployee(
+            employee.employee_id || employee.employeeId
+        );
+    const refreshExpiresAt = getRefreshExpiryDate(rememberMe);
+
+    if (!existingSession) {
+        await authModel.createSession({
+            employeeId: employee.employee_id || employee.employeeId,
+            clientApp,
+            sessionToken,
+            actionCodes: access.actionCodes,
+            actions: access.actions,
+            expiresAt: refreshExpiresAt,
+        });
+    }
 
     return {
-        accessToken: createAccessToken(employee),
-        refreshToken: createRefreshToken(employee, rememberMe),
-        refreshExpiresAt: getRefreshExpiryDate(rememberMe),
+        accessToken: createAccessToken(employee, sessionToken),
+        refreshToken: createRefreshToken(employee, rememberMe, sessionToken),
+        refreshExpiresAt,
         employee: toPublicEmployee(employee, access),
         rememberMe: Boolean(rememberMe),
     };
 }
 
-async function login({ email, password, rememberMe }) {
+async function login({ email, password, rememberMe, clientApp }) {
     const employee = await authModel.findEmployeeByEmail(email);
 
     if (!employee) {
@@ -151,10 +208,10 @@ async function login({ email, password, rememberMe }) {
         throw error;
     }
 
-    return issueTokens(employee, rememberMe);
+    return issueTokens(employee, rememberMe, clientApp);
 }
 
-async function refreshTokens(refreshToken) {
+async function refreshTokens(refreshToken, clientApp) {
     if (!refreshToken) {
         const error = new Error('Refresh token cookie is required.');
         error.statusCode = 401;
@@ -170,14 +227,15 @@ async function refreshTokens(refreshToken) {
     }
 
     const employee = await authModel.findEmployeeById(payload.sub);
+    const session = payload.sid ? await authModel.findSession(payload.sid) : null;
 
-    if (!employee || isInactive(employee)) {
+    if (!employee || isInactive(employee) || !session || Number(session.employee_id) !== Number(employee.employee_id)) {
         const error = new Error('Invalid refresh token.');
         error.statusCode = 401;
         throw error;
     }
 
-    return issueTokens(employee, Boolean(payload.rememberMe));
+    return issueTokens(employee, Boolean(payload.rememberMe), clientApp, session);
 }
 
 async function getAuthenticatedEmployee(accessToken) {
@@ -187,22 +245,37 @@ async function getAuthenticatedEmployee(accessToken) {
 
     const payload = verifyToken(accessToken, 'access');
 
-    if (!payload) {
+    if (!payload?.sid) {
         return null;
     }
 
     const employee = await authModel.findEmployeeById(payload.sub);
+    const session = await authModel.findSession(payload.sid);
 
-    if (!employee || isInactive(employee)) {
+    if (!employee || isInactive(employee) || !session || Number(session.employee_id) !== Number(employee.employee_id)) {
         return null;
     }
 
-    const access = await privilegeService.getAccessForEmployee(employee.employee_id);
-    return toPublicEmployee(employee, access);
+    const access = accessFromSession(session);
+    return toPublicEmployee(employee, {
+        ...access,
+        isSuperAdmin: Boolean(employee.is_super_admin),
+    });
+}
+
+async function logout(accessToken, refreshToken) {
+    const accessPayload = accessToken ? verifyToken(accessToken, 'access') : null;
+    const refreshPayload = !accessPayload && refreshToken
+        ? verifyToken(refreshToken, 'refresh')
+        : null;
+    const sessionToken = accessPayload?.sid || refreshPayload?.sid;
+
+    await authModel.deleteSession(sessionToken);
 }
 
 module.exports = {
     login,
     refreshTokens,
     getAuthenticatedEmployee,
+    logout,
 };

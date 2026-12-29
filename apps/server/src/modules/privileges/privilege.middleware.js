@@ -1,28 +1,35 @@
-const privilegeService = require('./privilege.service');
+const { sessionHasAction, sessionHasScreen } = require('./privilege.service');
 
-function requireScreen(screenKey) {
-    return async (req, res, next) => {
-        try {
-            const access = await privilegeService.getAccessForEmployee(req.employee.employeeId);
-            req.access = access;
+function requireSessionScreen(screenKey) {
+    return (req, res, next) => {
+        const employee = req.employee;
 
-            if (
-                access.isSuperAdmin
-                || access.screenKeys.includes(screenKey)
-                || access.actionCodes?.includes(screenKey)
-            ) {
-                return next();
-            }
-
-            return res.status(403).json({
-                message: 'You do not have privilege to open this section.',
-            });
-        } catch (error) {
-            return next(error);
+        if (sessionHasScreen(employee, screenKey) || sessionHasAction(employee, screenKey)) {
+            req.access = employee;
+            return next();
         }
+
+        return res.status(403).json({
+            message: 'You do not have privilege to open this section.',
+        });
+    };
+}
+
+function requireSessionAction(actionCode) {
+    return (req, res, next) => {
+        if (sessionHasAction(req.employee, actionCode)) {
+            req.access = req.employee;
+            return next();
+        }
+
+        return res.status(403).json({
+            message: 'You do not have privilege to open this section.',
+        });
     };
 }
 
 module.exports = {
-    requireScreen,
+    requireScreen: requireSessionScreen,
+    requireSessionAction,
+    requireSessionScreen,
 };

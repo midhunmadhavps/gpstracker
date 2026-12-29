@@ -1,6 +1,5 @@
 const mysql = require('mysql2/promise');
 const { tableStatements } = require('./database_schema');
-const { adminScreens } = require('./adminScreens');
 
 const requiredSettings = [
     'MYSQL_HOST',
@@ -134,10 +133,10 @@ async function initializeDatabase() {
             );
         }
 
-        await connection.query('DROP TABLE IF EXISTS dj_employee_session');
         await migratePrivilegeSchema(connection);
         await migrateClientSchema(connection);
         await syncPrivilegeCatalog(connection);
+        await dropUnusedScreenTables(connection);
 
         console.log('Database initialized successfully.');
     } finally {
@@ -209,21 +208,12 @@ async function migratePrivilegeSchema(connection) {
     await addColumn(connection, 'dj_employee', 'must_change_password', 'BOOLEAN NOT NULL DEFAULT FALSE');
 }
 
-async function syncPrivilegeCatalog(connection) {
-    for (const screen of adminScreens) {
-        await connection.query(
-            `INSERT INTO dj_admin_screen (screen_key, screen_name, route_path, description, sort_order, is_active)
-             VALUES (?, ?, ?, ?, ?, TRUE)
-             ON DUPLICATE KEY UPDATE
-                screen_name = VALUES(screen_name),
-                route_path = VALUES(route_path),
-                description = VALUES(description),
-                sort_order = VALUES(sort_order),
-                is_active = TRUE`,
-            [screen.key, screen.name, screen.path, screen.description, screen.sortOrder]
-        );
-    }
+async function dropUnusedScreenTables(connection) {
+    await connection.query('DROP TABLE IF EXISTS dj_role_screen');
+    await connection.query('DROP TABLE IF EXISTS dj_admin_screen');
+}
 
+async function syncPrivilegeCatalog(connection) {
     const systemRoles = [
         ['SUPER_ADMIN', 'Super Admin', 'Full access to every admin screen', true, true],
         ['ADMIN', 'Admin', 'Administrator group', true, false],

@@ -3,6 +3,7 @@ const { validateLoginPayload } = require('./auth.validation');
 const {
     setAuthCookies,
     clearAuthCookies,
+    readAccessToken,
     readRefreshToken,
 } = require('./auth.cookies');
 
@@ -26,7 +27,10 @@ async function login(req, res, next) {
             });
         }
 
-        const result = await authService.login(validation.value);
+        const result = await authService.login({
+            ...validation.value,
+            clientApp: req.clientApp,
+        });
         return sendAuthSuccess(req, res, result, 'Login successful.');
     } catch (error) {
         if (error.statusCode) {
@@ -41,7 +45,7 @@ async function login(req, res, next) {
 
 async function refresh(req, res, next) {
     try {
-        const result = await authService.refreshTokens(readRefreshToken(req));
+        const result = await authService.refreshTokens(readRefreshToken(req), req.clientApp);
         return sendAuthSuccess(req, res, result, 'Token refreshed.');
     } catch (error) {
         clearAuthCookies(req, res);
@@ -58,6 +62,12 @@ async function refresh(req, res, next) {
 }
 
 async function logout(req, res) {
+    try {
+        await authService.logout(readAccessToken(req), readRefreshToken(req));
+    } catch {
+        // Cookies are cleared even if the session row is already gone.
+    }
+
     clearAuthCookies(req, res);
 
     return res.status(200).json({

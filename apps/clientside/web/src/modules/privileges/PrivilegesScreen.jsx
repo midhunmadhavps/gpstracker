@@ -8,7 +8,6 @@ import {
 	updatePrivilegeUser,
 	updateRole,
 } from '../../api/privileges.js';
-import { PRIVILEGE_ACTIONS } from '../../../../shared/src/modules/privileges/index.js';
 import './PrivilegesScreen.css';
 
 function toRoleKey(name) {
@@ -33,7 +32,7 @@ export default function PrivilegesScreen({ employee }) {
 	const [showUserForm, setShowUserForm] = useState(false);
 
 	const selectedRole = catalog.roles.find((role) => role.roleId === selectedRoleId) || null;
-	const privilegeAction = catalog.actions.find((action) => action.actionCode === PRIVILEGE_ACTIONS.PRIVILEGES);
+	const privilegeAction = catalog.actions.find((action) => action.pageKey === 'privileges' || action.userLevel === 'privileges' || action.actionCode === 'privileges');
 
 	const filteredUsers = useMemo(() => {
 		const text = query.trim().toLowerCase();
@@ -329,7 +328,7 @@ export default function PrivilegesScreen({ employee }) {
 								<div className="screen-grid">
 									{catalog.actions.map((action) => {
 										const checked = selectedRole.isSuperAdmin || draftActionIds.includes(action.actionId);
-										const locked = selectedRole.isSuperAdmin || (!isSuperAdmin && action.actionCode === PRIVILEGE_ACTIONS.PRIVILEGES);
+										const locked = selectedRole.isSuperAdmin || (!isSuperAdmin && (action.pageKey === 'privileges' || action.userLevel === 'privileges' || action.actionCode === 'privileges'));
 										return (
 											<label key={action.actionId} className={`screen-card${checked ? ' checked' : ''}${locked ? ' locked' : ''}`}>
 												<input
@@ -340,7 +339,7 @@ export default function PrivilegesScreen({ employee }) {
 												/>
 												<span>
 													<strong>{action.actionName}</strong>
-													<small>{action.description || action.actionCode}</small>
+													<small>{action.actionCode}</small>
 												</span>
 											</label>
 										);

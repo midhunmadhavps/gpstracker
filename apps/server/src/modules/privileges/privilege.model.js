@@ -1,15 +1,5 @@
 const { pool } = require('../../config/database');
 
-async function listScreens() {
-    const [rows] = await pool.execute(
-        `SELECT screen_id, screen_key, screen_name, route_path, description, sort_order, is_active
-         FROM dj_admin_screen
-         WHERE is_active = TRUE
-         ORDER BY sort_order, screen_name`
-    );
-    return rows;
-}
-
 async function listActions() {
     const [rows] = await pool.execute(
         `SELECT id, action_code, admin_user, user_level
@@ -183,31 +173,26 @@ async function listAccessForEmployee(employeeId) {
             g.id AS group_id,
             pa.id AS action_id,
             pa.action_code,
-            s.screen_id,
-            s.screen_key,
-            s.screen_name,
-            s.route_path,
-            s.description,
-            s.sort_order
+            pa.user_level
          FROM dj_employee e
          LEFT JOIN dj_employee_group g ON g.id = e.category_id
-         LEFT JOIN dj_privileged_employee_group peg ON peg.customer_group_id = g.id
-         LEFT JOIN dj_privileged_action pa ON pa.id = peg.action_id
-         LEFT JOIN dj_admin_screen s ON s.is_active = TRUE
-            AND (
-                s.screen_key = pa.action_code
-                OR s.screen_key = REPLACE(pa.action_code, '_privilege', '')
-                OR (pa.action_code = 'client_privilege' AND s.screen_key = 'customers')
-            )
+         LEFT JOIN (
+            SELECT action_id, customer_group_id AS group_id
+            FROM dj_privileged_employee_group
+            UNION
+            SELECT action_id, NULL AS group_id
+            FROM dj_privileged_employee_group_users
+            WHERE customer_id = ?
+         ) grants ON grants.group_id = g.id OR grants.group_id IS NULL
+         LEFT JOIN dj_privileged_action pa ON pa.id = grants.action_id
          WHERE e.employee_id = ?
-         ORDER BY s.sort_order, pa.action_code`,
-        [employeeId]
+         ORDER BY pa.id`,
+        [employeeId, employeeId]
     );
     return rows;
 }
 
 module.exports = {
-    listScreens,
     listActions,
     listRoles,
     findRoleById,

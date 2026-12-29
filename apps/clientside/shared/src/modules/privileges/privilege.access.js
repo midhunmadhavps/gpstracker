@@ -1,11 +1,19 @@
-import { PRIVILEGE_ACTIONS, screenKeyFromActionCode } from './privilege.actions.js';
-
 export function getActionCodes(employee) {
 	return employee?.actionCodes || [];
 }
 
+export function getSessionActions(employee) {
+	return employee?.actions || [];
+}
+
 export function getPrivilegedScreens(employee) {
-	return employee?.screens || [];
+	return getSessionActions(employee).map((action) => ({
+		screenKey: action.pageKey || action.userLevel || action.actionCode,
+		screenName: action.actionName || action.userLevel || action.actionCode,
+		actionCode: action.actionCode,
+		userLevel: action.userLevel || null,
+		pageKey: action.pageKey || action.userLevel || action.actionCode,
+	}));
 }
 
 export function hasPrivilege(employee, actionCode) {
@@ -13,23 +21,15 @@ export function hasPrivilege(employee, actionCode) {
 		return false;
 	}
 
-	if (employee.isSuperAdmin) {
-		return true;
-	}
-
-	const actionCodes = getActionCodes(employee);
-	if (actionCodes.includes(actionCode)) {
-		return true;
-	}
-
-	const screenKey = screenKeyFromActionCode(actionCode);
-	return (employee.screenKeys || []).includes(screenKey);
+	return getActionCodes(employee).includes(actionCode);
 }
 
-export function canOpenTracking(employee) {
-	return hasPrivilege(employee, PRIVILEGE_ACTIONS.TRACKING);
-}
+export function hasScreen(employee, pageKey) {
+	if (!employee || !pageKey) {
+		return false;
+	}
 
-export function canManagePrivileges(employee) {
-	return hasPrivilege(employee, PRIVILEGE_ACTIONS.PRIVILEGES);
+	return getSessionActions(employee).some(
+		(action) => action.pageKey === pageKey || action.userLevel === pageKey || action.actionCode === pageKey
+	) || getActionCodes(employee).includes(pageKey);
 }
