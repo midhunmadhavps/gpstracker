@@ -2,7 +2,7 @@ const { pool } = require('../../config/database');
 
 async function listActions() {
     const [rows] = await pool.execute(
-        `SELECT id, action_code, admin_user, user_level
+        `SELECT id, action_code, action_name, admin_user, user_level
          FROM dj_privileged_action
          ORDER BY id`
     );
@@ -18,6 +18,7 @@ async function listAccessForEmployee(employeeId) {
             g.id AS group_id,
             pa.id AS action_id,
             pa.action_code,
+            pa.action_name,
             pa.user_level
          FROM dj_employee e
          LEFT JOIN dj_employee_group g ON g.id = e.category_id

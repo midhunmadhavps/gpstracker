@@ -14,7 +14,7 @@ function toPublicAction(row) {
         actionId: Number(row.action_id || row.id),
         actionCode,
         userLevel,
-        actionName: actionLabel(userLevel || actionCode),
+        actionName: row.action_name || actionLabel(userLevel || actionCode),
         pageKey: userLevel || actionCode,
     };
 }

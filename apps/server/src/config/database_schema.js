@@ -36,6 +36,7 @@ const tableStatements = [
     `CREATE TABLE IF NOT EXISTS dj_privileged_action (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         action_code VARCHAR(120) NOT NULL,
+        action_name VARCHAR(150) NULL,
         admin_user BIGINT UNSIGNED NULL,
         user_level VARCHAR(100) NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

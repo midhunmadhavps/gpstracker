@@ -209,6 +209,36 @@ async function migratePrivilegeSchema(connection) {
     await addColumn(connection, 'dj_employee', 'dob', 'DATE NULL AFTER name');
     await addColumn(connection, 'dj_employee', 'phone', 'VARCHAR(30) NULL AFTER email');
     await addColumn(connection, 'dj_employee', 'address', 'VARCHAR(500) NULL AFTER phone');
+    await addColumn(connection, 'dj_privileged_action', 'action_name', 'VARCHAR(150) NULL AFTER action_code');
+
+    const actionNames = [
+        ['tracking_privilege', 'Tracking'],
+        ['privileges', 'Privileges'],
+        ['dashboard_privilege', 'Dashboard'],
+        ['employees_privilege', 'Employees'],
+        ['client_privilege', 'Customers'],
+        ['assignments_privilege', 'Assignments'],
+        ['reports_privilege', 'Reports'],
+        ['passwordRest_privilege', 'Password Reset'],
+        ['add_employee_privilege', 'Add Employee'],
+        ['edit_employee_privilege', 'Edit Employee'],
+    ];
+
+    for (const [actionCode, actionName] of actionNames) {
+        await connection.query(
+            `UPDATE dj_privileged_action
+             SET action_name = ?
+             WHERE action_code = ?
+               AND (action_name IS NULL OR action_name = '')`,
+            [actionName, actionCode]
+        );
+    }
+
+    await connection.query(
+        `UPDATE dj_privileged_action
+         SET action_name = REPLACE(REPLACE(COALESCE(user_level, action_code), '_', ' '), 'privilege', 'Privilege')
+         WHERE action_name IS NULL OR action_name = ''`
+    );
 
     const employeeContacts = [
         ['admin@example.com', '+91 98765 41001', 'Kochi, Kerala'],
