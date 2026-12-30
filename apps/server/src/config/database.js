@@ -73,7 +73,6 @@ async function initializeDatabase() {
         await seedDepartmentCatalog(connection);
         await migrateEmployeeGroupToDepartments(connection);
         await grantItDepartmentPrivileges(connection);
-        await grantSuperAdminPrivileges(connection);
         await dropUnusedScreenTables(connection);
 
         console.log('Database initialized successfully.');
@@ -679,16 +678,6 @@ async function migrateEmployeeGroupToDepartments(connection) {
          SET e.department_id = COALESCE(e.department_id, d.department_id),
              e.designation_id = COALESCE(e.designation_id, d.id)
          WHERE e.is_super_admin = TRUE`
-    );
-}
-
-async function grantSuperAdminPrivileges(connection) {
-    await connection.query(
-        `INSERT INTO dj_privileged_employees (action_id, employee_id)
-         SELECT pa.id, e.employee_id
-         FROM dj_privileged_action pa
-         INNER JOIN dj_employee e ON e.is_super_admin = TRUE
-         ON DUPLICATE KEY UPDATE employee_id = VALUES(employee_id)`
     );
 }
 

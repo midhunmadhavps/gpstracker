@@ -155,13 +155,15 @@ async function createAction({ actionCode, actionName }) {
     return result.insertId;
 }
 
-async function grantActionToSuperAdmins(actionId) {
+async function grantActionToSuperAdminDesignations(actionId) {
     await pool.execute(
-        `INSERT INTO dj_privileged_employees (action_id, employee_id)
-         SELECT ?, e.employee_id
-         FROM dj_employee e
-         WHERE e.is_super_admin = TRUE
-         ON DUPLICATE KEY UPDATE employee_id = VALUES(employee_id)`,
+        `INSERT INTO dj_privileged_designation (action_id, designation_id, designation)
+         SELECT ?, d.id, d.designation_name
+         FROM dj_designation d
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         WHERE d.designation_code = 'SUPER_ADMIN'
+            OR (d.designation_name = 'Super Admin' AND dept.department_code = 'ADMIN')
+         ON DUPLICATE KEY UPDATE designation = VALUES(designation)`,
         [actionId]
     );
 }
@@ -531,7 +533,7 @@ module.exports = {
     findDesignationForGrant,
     findEmployeeForGrant,
     createAction,
-    grantActionToSuperAdmins,
+    grantActionToSuperAdminDesignations,
     deleteActionAndGroupGrants,
     countAssignedGroups,
     listAssignedGroups,
