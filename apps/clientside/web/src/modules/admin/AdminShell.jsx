@@ -210,7 +210,7 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 					</div>
 					<div className="admin-header-actions">
 						<div className="admin-user">
-							<p className="admin-kicker">{currentEmployee?.categoryName || 'Admin'}</p>
+							<p className="admin-kicker">{currentEmployee?.departmentName || currentEmployee?.categoryName || 'Admin'}</p>
 							<strong>{currentEmployee?.name || 'User'}</strong>
 							<span>{currentEmployee?.email}</span>
 						</div>
@@ -237,7 +237,7 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 						<section className="dashboard-grid">
 							<article className="stat-card">
 								<span>Role</span>
-								<strong>{currentEmployee?.categoryName || '—'}</strong>
+								<strong>{currentEmployee?.departmentName || currentEmployee?.categoryName || '—'}</strong>
 							</article>
 							<article className="stat-card">
 								<span>Assigned screens</span>

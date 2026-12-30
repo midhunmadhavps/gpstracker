@@ -72,7 +72,8 @@ function formatActivityTime(value) {
 }
 
 function canViewAllClients(employee) {
-    return Boolean(employee?.isSuperAdmin) || employee?.roleKey === 'ADMIN';
+    return Boolean(employee?.isSuperAdmin)
+        || ['ITM', 'HRM', 'SM', 'FM', 'SPM'].includes(employee?.designationCode);
 }
 
 function getAssignedEmployeeId(employee) {

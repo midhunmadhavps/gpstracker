@@ -1,34 +1,59 @@
 const tableStatements = [
-    // 1. Employee Groups
-    `CREATE TABLE IF NOT EXISTS dj_employee_group (
-        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-        group_name VARCHAR(150) NOT NULL,
-        description VARCHAR(500) NULL,
-        is_active BOOLEAN NOT NULL DEFAULT TRUE,
-        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (id),
-        UNIQUE KEY uq_dj_employee_group_name (group_name)
+    // 1. Departments
+    `CREATE TABLE IF NOT EXISTS dj_department (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        department_name VARCHAR(100) NOT NULL,
+        department_code VARCHAR(20) UNIQUE,
+        status TINYINT DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    // 2. Employee
+    // 2. Designations
+    `CREATE TABLE IF NOT EXISTS dj_designation (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        department_id INT NOT NULL,
+        designation_name VARCHAR(100) NOT NULL,
+        designation_code VARCHAR(20),
+        status TINYINT DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_dj_designation_department_code (department_id, designation_code),
+        KEY idx_dj_designation_department (department_id),
+        CONSTRAINT fk_dj_designation_department
+            FOREIGN KEY (department_id)
+            REFERENCES dj_department(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    // 3. Employee
     `CREATE TABLE IF NOT EXISTS dj_employee (
         employee_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        employee_code VARCHAR(30) NULL,
         name VARCHAR(150) NULL,
         dob DATE NULL,
         email VARCHAR(254) NOT NULL,
         phone VARCHAR(30) NULL,
         address VARCHAR(500) NULL,
-        category_id BIGINT UNSIGNED NULL,
+        photo VARCHAR(500) NULL,
+        gender VARCHAR(20) NULL,
+        date_of_joining DATE NULL,
+        employment_type VARCHAR(30) NULL,
+        department_id INT NULL,
+        designation_id INT NULL,
+        is_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
         password_hash VARCHAR(255) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (employee_id),
         UNIQUE KEY uq_dj_employee_email (email),
-        KEY idx_dj_employee_category (category_id),
-        CONSTRAINT fk_dj_employee_category
-            FOREIGN KEY (category_id)
-            REFERENCES dj_employee_group (id)
+        UNIQUE KEY uq_dj_employee_code (employee_code),
+        KEY idx_dj_employee_department (department_id),
+        KEY idx_dj_employee_designation (designation_id),
+        CONSTRAINT fk_dj_employee_department
+            FOREIGN KEY (department_id)
+            REFERENCES dj_department (id)
+            ON DELETE SET NULL,
+        CONSTRAINT fk_dj_employee_designation
+            FOREIGN KEY (designation_id)
+            REFERENCES dj_designation (id)
             ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
@@ -176,7 +201,7 @@ const tableStatements = [
             ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    // 7. Email SMTP configuration
+    // 9. Email SMTP configuration
     `CREATE TABLE IF NOT EXISTS dj_emailConfigurations (
         id INT AUTO_INCREMENT PRIMARY KEY,
         smtp_host VARCHAR(255) NOT NULL,

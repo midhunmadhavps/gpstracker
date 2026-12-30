@@ -267,7 +267,7 @@ async function assignPrivilegeToGroups(actionId, groupIds) {
     for (const groupId of groupIds) {
         const group = await privilegeModel.findGroupForGrant(groupId);
         if (!group || group.is_active === 0 || group.is_active === false) {
-            throw httpError('Select active groups.', 400);
+            throw httpError('Select active departments.', 400);
         }
 
         await privilegeModel.createGroupGrant(actionId, group.id, group.group_name);
@@ -313,12 +313,12 @@ async function deletePrivilegeGroupGrant(actionId, groupId) {
     const action = await requireAction(actionId);
     const group = await privilegeModel.findGroupForGrant(groupId);
     if (!group) {
-        throw httpError('Group not found.', 404);
+        throw httpError('Department not found.', 404);
     }
 
     const grant = await privilegeModel.findGroupGrant(actionId, groupId);
     if (!grant) {
-        throw httpError('Privilege group entry not found.', 404);
+        throw httpError('Department privilege entry not found.', 404);
     }
 
     await privilegeModel.deleteGroupGrant(actionId, groupId);

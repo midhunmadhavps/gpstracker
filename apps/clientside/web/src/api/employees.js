@@ -13,8 +13,25 @@ export function getEmployees({ page = 1, pageSize = 5, search = '' } = {}) {
 	return apiRequest(`/api/employees?${params.toString()}`);
 }
 
-export function getEmployeeCategories() {
-	return apiRequest('/api/employees/categories');
+export function getEmployeeDepartments() {
+	return apiRequest('/api/employees/departments');
+}
+
+export function getNextEmployeeCode() {
+	return apiRequest('/api/employees/next-code');
+}
+
+function toEmployeeFormData(payload, photoFile) {
+	const data = new FormData();
+	Object.entries(payload).forEach(([key, value]) => {
+		if (value !== undefined && value !== null) {
+			data.append(key, String(value));
+		}
+	});
+	if (photoFile) {
+		data.append('photo', photoFile);
+	}
+	return data;
 }
 
 export function getEmployee(employeeId) {
@@ -41,16 +58,16 @@ export function unassignClientFromEmployee(employeeId, clientId) {
 	});
 }
 
-export function createEmployee(payload) {
+export function createEmployee(payload, photoFile) {
 	return apiRequest('/api/employees', {
 		method: 'POST',
-		body: JSON.stringify(payload),
+		body: toEmployeeFormData(payload, photoFile),
 	});
 }
 
-export function updateEmployee(employeeId, payload) {
+export function updateEmployee(employeeId, payload, photoFile) {
 	return apiRequest(`/api/employees/${employeeId}`, {
 		method: 'PATCH',
-		body: JSON.stringify(payload),
+		body: toEmployeeFormData(payload, photoFile),
 	});
 }

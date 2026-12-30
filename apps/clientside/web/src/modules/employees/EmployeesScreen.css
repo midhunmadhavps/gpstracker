@@ -378,6 +378,34 @@
 	font-weight: 400;
 }
 
+.employees-form input[type="file"] {
+	padding: 8px 12px;
+}
+
+.employees-photo-preview {
+	display: grid;
+	place-items: center;
+	min-height: 140px;
+	overflow: hidden;
+	border: 1px dashed #94a3b8;
+	border-radius: 12px;
+	background: #f8fafc;
+	color: #64748b;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.employees-photo-preview img {
+	width: 100%;
+	max-height: 180px;
+	object-fit: contain;
+	background: #ffffff;
+}
+
+.employees-details-photo {
+	margin-bottom: 16px;
+}
+
 .employees-password-field {
 	position: relative;
 }

@@ -1,5 +1,7 @@
 const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const GENDERS = new Set(['Male', 'Female', 'Other']);
+const EMPLOYMENT_TYPES = new Set(['Full-time', 'Part-time', 'Contract']);
 
 function isValidDob(dob) {
     if (!DATE_PATTERN.test(dob)) {
@@ -30,6 +32,18 @@ function buildEmployeePassword(name, dob) {
     return `${normalizedName}${day || ''}${month || ''}${year || ''}`;
 }
 
+function isValidDate(value) {
+    if (!DATE_PATTERN.test(value)) {
+        return false;
+    }
+
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year
+        && date.getUTCMonth() === month - 1
+        && date.getUTCDate() === day;
+}
+
 function readEmployeeFields(body = {}) {
     return {
         name: typeof body.name === 'string' ? body.name.trim() : '',
@@ -37,7 +51,11 @@ function readEmployeeFields(body = {}) {
         phone: typeof body.phone === 'string' ? body.phone.trim() : '',
         address: typeof body.address === 'string' ? body.address.trim() : '',
         dob: typeof body.dob === 'string' ? body.dob.trim() : '',
-        categoryId: body.categoryId ? Number(body.categoryId) : null,
+        gender: typeof body.gender === 'string' ? body.gender.trim() : '',
+        dateOfJoining: typeof body.dateOfJoining === 'string' ? body.dateOfJoining.trim() : '',
+        employmentType: typeof body.employmentType === 'string' ? body.employmentType.trim() : '',
+        departmentId: body.departmentId ? Number(body.departmentId) : null,
+        designationId: body.designationId ? Number(body.designationId) : null,
     };
 }
 
@@ -60,8 +78,30 @@ function validateCommonEmployeeFields(fields) {
         errors.push('Enter a valid date of birth.');
     }
 
-    if (!fields.categoryId) {
-        errors.push('Category is required.');
+    if (!fields.departmentId) {
+        errors.push('Department is required.');
+    }
+
+    if (!fields.designationId) {
+        errors.push('Designation is required.');
+    }
+
+    if (!fields.gender) {
+        errors.push('Gender is required.');
+    } else if (!GENDERS.has(fields.gender)) {
+        errors.push('Gender must be Male, Female, or Other.');
+    }
+
+    if (!fields.dateOfJoining) {
+        errors.push('Date of joining is required.');
+    } else if (!isValidDate(fields.dateOfJoining)) {
+        errors.push('Enter a valid date of joining.');
+    }
+
+    if (!fields.employmentType) {
+        errors.push('Employment type is required.');
+    } else if (!EMPLOYMENT_TYPES.has(fields.employmentType)) {
+        errors.push('Employment type must be Full-time, Part-time, or Contract.');
     }
 
     return errors;
@@ -88,7 +128,11 @@ function validateEmployeePayload(body = {}) {
 
 function validateEmployeeUpdatePayload(body = {}) {
     const fields = readEmployeeFields(body);
-    const isActive = typeof body.isActive === 'boolean' ? body.isActive : null;
+    const isActive = body.isActive === true || body.isActive === 'true'
+        ? true
+        : body.isActive === false || body.isActive === 'false'
+            ? false
+            : null;
     const errors = validateCommonEmployeeFields(fields);
 
     if (isActive === null) {

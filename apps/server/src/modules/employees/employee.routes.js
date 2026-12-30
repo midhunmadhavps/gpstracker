@@ -2,6 +2,7 @@ const express = require('express');
 const employeeController = require('./employee.controller');
 const { authenticateToken } = require('../authentication/auth.middleware');
 const { requireScreen, requireSessionAction, requireAnySessionAction } = require('../privileges/privilege.middleware');
+const { uploadEmployeePhoto } = require('./employeePhoto.upload');
 
 const router = express.Router();
 
@@ -24,15 +25,20 @@ router.use(requireScreen('employees'));
 
 router.get('/', employeeController.listEmployees);
 router.get(
-    '/categories',
+    '/departments',
     requireAnySessionAction('add_employee_privilege', 'edit_employee_privilege'),
-    employeeController.listCategories
+    employeeController.listDepartments
 );
-router.post('/', requireSessionAction('add_employee_privilege'), employeeController.createEmployee);
+router.get(
+    '/next-code',
+    requireSessionAction('add_employee_privilege'),
+    employeeController.getNextEmployeeCode
+);
+router.post('/', requireSessionAction('add_employee_privilege'), uploadEmployeePhoto, employeeController.createEmployee);
 router.get('/:employeeId/clients', employeeController.listAssignableClients);
 router.post('/:employeeId/clients/:clientId', employeeController.assignClient);
 router.delete('/:employeeId/clients/:clientId', employeeController.unassignClient);
 router.get('/:employeeId', employeeController.getEmployee);
-router.patch('/:employeeId', requireSessionAction('edit_employee_privilege'), employeeController.updateEmployee);
+router.patch('/:employeeId', requireSessionAction('edit_employee_privilege'), uploadEmployeePhoto, employeeController.updateEmployee);
 
 module.exports = router;

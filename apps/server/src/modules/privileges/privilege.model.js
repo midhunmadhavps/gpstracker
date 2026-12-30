@@ -70,18 +70,18 @@ async function findActionByCode(actionCode) {
 
 async function listGroupsForGrant() {
     const [rows] = await pool.execute(
-        `SELECT id, group_name, is_super_admin
-         FROM dj_employee_group
-         WHERE is_active = TRUE
-         ORDER BY group_name ASC, id ASC`
+        `SELECT id, department_name AS group_name
+         FROM dj_department
+         WHERE status = 1
+         ORDER BY department_name ASC, id ASC`
     );
     return rows;
 }
 
 async function findGroupForGrant(groupId) {
     const [rows] = await pool.execute(
-        `SELECT id, group_name, is_active, is_super_admin
-         FROM dj_employee_group
+        `SELECT id, department_name AS group_name, status AS is_active
+         FROM dj_department
          WHERE id = ?
          LIMIT 1`,
         [groupId]
@@ -96,10 +96,10 @@ async function findEmployeeForGrant(employeeId) {
             e.name,
             e.email,
             e.is_active,
-            g.id AS group_id,
-            g.group_name
+            dept.id AS group_id,
+            dept.department_name AS group_name
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
          WHERE e.employee_id = ?
          LIMIT 1`,
         [employeeId]
@@ -148,7 +148,7 @@ function assignedGroupSearch(actionId, search) {
     let sql = 'WHERE peg.action_id = ?';
 
     if (search) {
-        sql += ' AND g.group_name LIKE ?';
+        sql += ' AND dept.department_name LIKE ?';
         params.push(`%${search}%`);
     }
 
@@ -160,7 +160,7 @@ async function countAssignedGroups(actionId, search = '') {
     const [rows] = await pool.execute(
         `SELECT COUNT(*) AS total
          FROM dj_privileged_employee_group peg
-         INNER JOIN dj_employee_group g ON g.id = peg.customer_group_id
+         INNER JOIN dj_department dept ON dept.id = peg.customer_group_id
          ${filter.sql}`,
         filter.params
     );
@@ -173,12 +173,12 @@ async function listAssignedGroups(actionId, { search = '', limit = 5, offset = 0
     const safeOffset = Math.max(0, Number(offset) || 0);
     const [rows] = await pool.query(
         `SELECT
-            g.id AS group_id,
-            g.group_name
+            dept.id AS group_id,
+            dept.department_name AS group_name
          FROM dj_privileged_employee_group peg
-         INNER JOIN dj_employee_group g ON g.id = peg.customer_group_id
+         INNER JOIN dj_department dept ON dept.id = peg.customer_group_id
          ${filter.sql}
-         ORDER BY g.group_name ASC, g.id ASC
+         ORDER BY dept.department_name ASC, dept.id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
         filter.params
     );
@@ -191,7 +191,7 @@ function customEmployeeSearch(actionId, search) {
 
     if (search) {
         const like = `%${search}%`;
-        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR g.group_name LIKE ?)';
+        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR dept.department_name LIKE ?)';
         params.push(like, like, like);
     }
 
@@ -204,7 +204,7 @@ async function countCustomEmployees(actionId, search = '') {
         `SELECT COUNT(*) AS total
          FROM dj_privileged_employee_group_users pegu
          INNER JOIN dj_employee e ON e.employee_id = pegu.customer_id
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
          ${filter.sql}`,
         filter.params
     );
@@ -221,11 +221,11 @@ async function listCustomEmployees(actionId, { search = '', limit = 5, offset = 
             e.name,
             e.email,
             e.is_active,
-            g.id AS group_id,
-            g.group_name
+            dept.id AS group_id,
+            dept.department_name AS group_name
          FROM dj_privileged_employee_group_users pegu
          INNER JOIN dj_employee e ON e.employee_id = pegu.customer_id
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
          ${filter.sql}
          ORDER BY e.name ASC, e.employee_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
@@ -240,7 +240,7 @@ function grantEmployeeSearch(search) {
 
     if (search) {
         const like = `%${search}%`;
-        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR g.group_name LIKE ?)';
+        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR dept.department_name LIKE ?)';
         params.push(like, like, like);
     }
 
@@ -252,7 +252,7 @@ async function countEmployeesForGrant(search = '') {
     const [rows] = await pool.execute(
         `SELECT COUNT(*) AS total
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
          ${filter.sql}`,
         filter.params
     );
@@ -268,11 +268,11 @@ async function listEmployeesForGrant(actionId, { search = '', limit = 5, offset 
             e.employee_id,
             e.name,
             e.email,
-            g.id AS group_id,
-            g.group_name,
+            dept.id AS group_id,
+            dept.department_name AS group_name,
             CASE WHEN pegu.id IS NULL THEN 0 ELSE 1 END AS already_assigned
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
          LEFT JOIN dj_privileged_employee_group_users pegu
             ON pegu.customer_id = e.employee_id AND pegu.action_id = ?
          ${filter.sql}
@@ -346,15 +346,15 @@ async function listAccessForEmployee(employeeId) {
     const [rows] = await pool.execute(
         `SELECT
             e.is_active AS user_active,
-            g.is_active AS role_active,
-            g.is_super_admin,
-            g.id AS group_id,
+            dept.status AS role_active,
+            e.is_super_admin,
+            dept.id AS group_id,
             pa.id AS action_id,
             pa.action_code,
             pa.action_name,
             pa.user_level
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
          LEFT JOIN (
             SELECT action_id, customer_group_id AS group_id
             FROM dj_privileged_employee_group
@@ -362,7 +362,7 @@ async function listAccessForEmployee(employeeId) {
             SELECT action_id, NULL AS group_id
             FROM dj_privileged_employee_group_users
             WHERE customer_id = ?
-         ) grants ON grants.group_id = g.id OR grants.group_id IS NULL
+         ) grants ON grants.group_id = dept.id OR grants.group_id IS NULL
          LEFT JOIN dj_privileged_action pa ON pa.id = grants.action_id
          WHERE e.employee_id = ?
          ORDER BY pa.id`,

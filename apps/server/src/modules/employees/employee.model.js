@@ -11,11 +11,17 @@ function employeeSearch(search) {
             OR e.email LIKE ?
             OR e.phone LIKE ?
             OR e.address LIKE ?
-            OR g.group_name LIKE ?
+            OR dept.department_name LIKE ?
+            OR des.designation_name LIKE ?
             OR CAST(e.employee_id AS CHAR) LIKE ?
+            OR e.employee_code LIKE ?
+            OR e.gender LIKE ?
+            OR e.employment_type LIKE ?
             OR DATE_FORMAT(e.dob, '%Y-%m-%d') LIKE ?
-            OR DATE_FORMAT(e.dob, '%d/%m/%Y') LIKE ?`,
-        params: [like, like, like, like, like, like, like, like],
+            OR DATE_FORMAT(e.dob, '%d/%m/%Y') LIKE ?
+            OR DATE_FORMAT(e.date_of_joining, '%Y-%m-%d') LIKE ?
+            OR DATE_FORMAT(e.date_of_joining, '%d/%m/%Y') LIKE ?`,
+        params: [like, like, like, like, like, like, like, like, like, like, like, like, like, like],
     };
 }
 
@@ -24,7 +30,8 @@ async function countEmployees(search = '') {
     const [rows] = await pool.execute(
         `SELECT COUNT(*) AS total
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          ${filter.sql}`,
         filter.params
     );
@@ -38,17 +45,26 @@ async function listEmployees({ search = '', limit = 5, offset = 0 } = {}) {
     const [rows] = await pool.query(
         `SELECT
             e.employee_id,
+            e.employee_code,
             e.name,
             DATE_FORMAT(e.dob, '%Y-%m-%d') AS dob,
             e.email,
             e.phone,
             e.address,
-            e.category_id,
+            e.photo,
+            e.gender,
+            DATE_FORMAT(e.date_of_joining, '%Y-%m-%d') AS date_of_joining,
+            e.employment_type,
+            e.department_id,
+            e.designation_id,
+            e.is_super_admin,
             e.is_active,
-            g.group_name,
-            g.role_key
+            dept.department_name,
+            des.designation_name,
+            des.designation_code
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          ${filter.sql}
          ORDER BY e.name ASC, e.employee_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
@@ -57,23 +73,50 @@ async function listEmployees({ search = '', limit = 5, offset = 0 } = {}) {
     return rows;
 }
 
-async function listCategories() {
+async function listDepartments() {
     const [rows] = await pool.execute(
-        `SELECT id, group_name, is_super_admin
-         FROM dj_employee_group
-         WHERE is_active = TRUE
-         ORDER BY is_super_admin DESC, group_name ASC`
+        `SELECT id, department_name, department_code
+         FROM dj_department
+         WHERE status = 1
+         ORDER BY department_name ASC, id ASC`
     );
     return rows;
 }
 
-async function findCategoryById(categoryId) {
+async function listDesignations(departmentId = null) {
+    const params = [];
+    let sql = `SELECT id, department_id, designation_name, designation_code
+         FROM dj_designation
+         WHERE status = 1`;
+
+    if (departmentId) {
+        sql += ' AND department_id = ?';
+        params.push(departmentId);
+    }
+
+    sql += ' ORDER BY designation_name ASC, id ASC';
+    const [rows] = await pool.execute(sql, params);
+    return rows;
+}
+
+async function findDepartmentById(departmentId) {
     const [rows] = await pool.execute(
-        `SELECT id, group_name, is_active, is_super_admin
-         FROM dj_employee_group
+        `SELECT id, department_name, department_code, status
+         FROM dj_department
          WHERE id = ?
          LIMIT 1`,
-        [categoryId]
+        [departmentId]
+    );
+    return rows[0] || null;
+}
+
+async function findDesignationById(designationId) {
+    const [rows] = await pool.execute(
+        `SELECT id, department_id, designation_name, designation_code, status
+         FROM dj_designation
+         WHERE id = ?
+         LIMIT 1`,
+        [designationId]
     );
     return rows[0] || null;
 }
@@ -90,17 +133,26 @@ async function findById(employeeId) {
     const [rows] = await pool.execute(
         `SELECT
             e.employee_id,
+            e.employee_code,
             e.name,
             DATE_FORMAT(e.dob, '%Y-%m-%d') AS dob,
             e.email,
             e.phone,
             e.address,
-            e.category_id,
+            e.photo,
+            e.gender,
+            DATE_FORMAT(e.date_of_joining, '%Y-%m-%d') AS date_of_joining,
+            e.employment_type,
+            e.department_id,
+            e.designation_id,
+            e.is_super_admin,
             e.is_active,
-            g.group_name,
-            g.role_key
+            dept.department_name,
+            des.designation_name,
+            des.designation_code
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_department dept ON dept.id = e.department_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          WHERE e.employee_id = ?
          LIMIT 1`,
         [employeeId]
@@ -108,7 +160,31 @@ async function findById(employeeId) {
     return rows[0] || null;
 }
 
-async function updateEmployee(employeeId, { name, email, phone, address, dob, categoryId, isActive }) {
+async function findLatestEmployeeCode() {
+    const [rows] = await pool.execute(
+        `SELECT employee_code
+         FROM dj_employee
+         WHERE employee_code REGEXP '^EMP-[0-9]+$'
+         ORDER BY CAST(SUBSTRING(employee_code, 5) AS UNSIGNED) DESC
+         LIMIT 1`
+    );
+    return rows[0]?.employee_code || null;
+}
+
+async function updateEmployee(employeeId, {
+    name,
+    email,
+    phone,
+    address,
+    dob,
+    departmentId,
+    designationId,
+    isActive,
+    photo,
+    gender,
+    dateOfJoining,
+    employmentType,
+}) {
     await pool.execute(
         `UPDATE dj_employee
          SET name = ?,
@@ -116,10 +192,29 @@ async function updateEmployee(employeeId, { name, email, phone, address, dob, ca
              email = ?,
              phone = ?,
              address = ?,
-             category_id = ?,
+             photo = ?,
+             gender = ?,
+             date_of_joining = ?,
+             employment_type = ?,
+             department_id = ?,
+             designation_id = ?,
              is_active = ?
          WHERE employee_id = ?`,
-        [name, dob, email, phone || null, address || null, categoryId, isActive, employeeId]
+        [
+            name,
+            dob,
+            email,
+            phone || null,
+            address || null,
+            photo || null,
+            gender,
+            dateOfJoining,
+            employmentType,
+            departmentId,
+            designationId,
+            isActive,
+            employeeId,
+        ]
     );
 }
 
@@ -155,10 +250,10 @@ async function listClientsForAssignment({ limit = 5, offset = 0 } = {}) {
             c.client_name,
             c.employee_id,
             e.name AS assigned_employee_name,
-            g.role_key AS assigned_role_key
+            des.designation_code AS assigned_designation_code
          FROM dj_clients c
          LEFT JOIN dj_employee e ON e.employee_id = c.employee_id
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          ORDER BY c.client_name ASC, c.client_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`
     );
@@ -172,10 +267,10 @@ async function findClientAssignment(clientId) {
             c.client_name,
             c.employee_id,
             e.name AS assigned_employee_name,
-            g.role_key AS assigned_role_key
+            des.designation_code AS assigned_designation_code
          FROM dj_clients c
          LEFT JOIN dj_employee e ON e.employee_id = c.employee_id
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          WHERE c.client_id = ?
          LIMIT 1`,
         [clientId]
@@ -203,12 +298,40 @@ async function unassignClient(clientId, employeeId) {
     return result.affectedRows;
 }
 
-async function createEmployee({ name, email, phone, address, dob, categoryId, passwordHash }) {
+async function createEmployee({
+    employeeCode,
+    name,
+    email,
+    phone,
+    address,
+    dob,
+    departmentId,
+    designationId,
+    passwordHash,
+    photo,
+    gender,
+    dateOfJoining,
+    employmentType,
+}) {
     const [result] = await pool.execute(
         `INSERT INTO dj_employee
-            (name, dob, email, phone, address, category_id, password_hash, is_active, must_change_password)
-         VALUES (?, ?, ?, ?, ?, ?, ?, TRUE, TRUE)`,
-        [name, dob, email, phone || null, address || null, categoryId, passwordHash]
+            (employee_code, name, dob, email, phone, address, photo, gender, date_of_joining, employment_type, department_id, designation_id, password_hash, is_active, must_change_password)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, TRUE)`,
+        [
+            employeeCode,
+            name,
+            dob,
+            email,
+            phone || null,
+            address || null,
+            photo || null,
+            gender,
+            dateOfJoining,
+            employmentType,
+            departmentId,
+            designationId,
+            passwordHash,
+        ]
     );
     return result.insertId;
 }
@@ -216,10 +339,13 @@ async function createEmployee({ name, email, phone, address, dob, categoryId, pa
 module.exports = {
     countEmployees,
     listEmployees,
-    listCategories,
-    findCategoryById,
+    listDepartments,
+    listDesignations,
+    findDepartmentById,
+    findDesignationById,
     findByEmail,
     findById,
+    findLatestEmployeeCode,
     listAssignedClients,
     countClientsForAssignment,
     listClientsForAssignment,

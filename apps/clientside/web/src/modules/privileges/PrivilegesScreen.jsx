@@ -417,7 +417,7 @@ export default function PrivilegesScreen() {
 			setSelectedGroupIds([]);
 			setGroupPage(1);
 			setGroupReloadKey((current) => current + 1);
-			showSuccess('Group privilege assigned.');
+			showSuccess('Department privilege assigned.');
 		} catch (error) {
 			showError(error.details?.[0] || error.message || 'Unable to assign group privilege.');
 		} finally {
@@ -465,7 +465,7 @@ export default function PrivilegesScreen() {
 	async function requestDeleteGroup(group) {
 		const confirmed = await showConfirm({
 			title: 'Delete privilege',
-			message: `Delete ${viewAction.actionName || 'this privilege'} for ${group.groupName || 'this group'}?`,
+			message: `Delete ${viewAction.actionName || 'this privilege'} for ${group.groupName || 'this department'}?`,
 			confirmLabel: 'Delete',
 			cancelLabel: 'Cancel',
 		});
@@ -491,7 +491,7 @@ export default function PrivilegesScreen() {
 	async function requestDeleteEmployee(employee) {
 		const confirmed = await showConfirm({
 			title: 'Delete privilege',
-			message: `Delete ${viewAction.actionName || 'this privilege'} for ${employee.name || 'this employee'} (${employee.groupName || 'no category'})?`,
+			message: `Delete ${viewAction.actionName || 'this privilege'} for ${employee.name || 'this employee'} (${employee.groupName || 'no department'})?`,
 			confirmLabel: 'Delete',
 			cancelLabel: 'Cancel',
 		});
@@ -555,8 +555,8 @@ export default function PrivilegesScreen() {
 						<p>
 							{viewTab === 'group'
 								? (isGroupLoading
-									? 'Loading groups...'
-									: `${groupTotal} group${groupTotal === 1 ? '' : 's'} with this privilege.`)
+									? 'Loading departments...'
+									: `${groupTotal} department${groupTotal === 1 ? '' : 's'} with this privilege.`)
 								: (isCustomLoading
 									? 'Loading employees...'
 									: `${customTotal} employee${customTotal === 1 ? '' : 's'} with this custom privilege.`)}
@@ -578,7 +578,7 @@ export default function PrivilegesScreen() {
 						onClick={() => setViewTab('group')}
 					>
 						{viewTab === 'group' ? <PrivilegeTabShape variant="start" /> : null}
-						<span>Assign Group Privileges</span>
+						<span>Assign Department Privileges</span>
 					</button>
 					<button
 						aria-selected={viewTab === 'custom'}
@@ -596,12 +596,12 @@ export default function PrivilegesScreen() {
 					<>
 						<div className="privileges-header">
 							<div>
-								<h3>Assigned groups</h3>
+								<h3>Assigned departments</h3>
 							</div>
 							<div className="privileges-header-actions">
 								<input
 									className="privileges-search"
-									placeholder="Search group name"
+									placeholder="Search department name"
 									type="search"
 									value={groupQuery}
 									onChange={(event) => {
@@ -610,16 +610,16 @@ export default function PrivilegesScreen() {
 									}}
 								/>
 								<button className="privileges-add-button" type="button" onClick={openAssignForm}>
-									Assign Group Privileges
+									Assign Department Privileges
 								</button>
 							</div>
 						</div>
 
-						{isGroupLoading ? <p className="privileges-empty">Loading groups...</p> : null}
+						{isGroupLoading ? <p className="privileges-empty">Loading departments...</p> : null}
 
 						{!isGroupLoading && assignedGroups.length === 0 ? (
 							<p className="privileges-empty">
-								{groupQuery ? 'No groups match this search.' : 'No groups have this privilege.'}
+								{groupQuery ? 'No departments match this search.' : 'No departments have this privilege.'}
 							</p>
 						) : null}
 
@@ -628,7 +628,7 @@ export default function PrivilegesScreen() {
 								<table className="privileges-table">
 									<thead>
 										<tr>
-											<th>Group name</th>
+											<th>Department</th>
 											<th>Delete</th>
 										</tr>
 									</thead>
@@ -715,7 +715,7 @@ export default function PrivilegesScreen() {
 									<thead>
 										<tr>
 											<th>Name</th>
-											<th>Category</th>
+											<th>Department</th>
 											<th>Delete</th>
 										</tr>
 									</thead>
@@ -778,7 +778,7 @@ export default function PrivilegesScreen() {
 							onClick={(event) => event.stopPropagation()}
 						>
 							<div className="privileges-modal-head">
-								<h3 id="privilege-assign-title">Assign Group Privileges</h3>
+								<h3 id="privilege-assign-title">Assign Department Privileges</h3>
 								<button className="privileges-modal-close" type="button" onClick={closeAssignForm}>
 									Close
 								</button>
@@ -786,7 +786,7 @@ export default function PrivilegesScreen() {
 							<form className="privileges-form" onSubmit={handleAssign}>
 								<p className="privileges-assign-name">{viewAction.actionName || 'Privilege'}</p>
 								<label>
-									Group name
+									Department
 									<select
 										multiple
 										size={Math.min(8, Math.max(4, assignGroups.length))}
@@ -805,7 +805,7 @@ export default function PrivilegesScreen() {
 										Cancel
 									</button>
 									<button className="privileges-add-button" type="submit" disabled={isSaving}>
-										{isSaving ? 'Saving...' : 'Assign Group Privileges'}
+										{isSaving ? 'Saving...' : 'Assign Department Privileges'}
 									</button>
 								</div>
 							</form>
@@ -854,7 +854,7 @@ export default function PrivilegesScreen() {
 										<thead>
 											<tr>
 												<th>Name</th>
-												<th>Category</th>
+												<th>Department</th>
 												<th>Assign</th>
 											</tr>
 										</thead>

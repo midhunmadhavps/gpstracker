@@ -39,11 +39,16 @@ function toPublicEmployee(employee, access = {}) {
         employeeId: Number(employee.employee_id || employee.employeeId),
         name: employee.name || null,
         email: employee.email,
-        categoryId: employee.category_id
-            ? Number(employee.category_id)
+        departmentId: employee.department_id
+            ? Number(employee.department_id)
             : null,
-        categoryName: employee.group_name || null,
-        roleKey: employee.role_key || null,
+        departmentName: employee.department_name || null,
+        designationId: employee.designation_id
+            ? Number(employee.designation_id)
+            : null,
+        designationName: employee.designation_name || null,
+        designationCode: employee.designation_code || null,
+        categoryName: employee.department_name || null,
         isSuperAdmin: Boolean(access.isSuperAdmin),
         screens: access.screens || [],
         screenKeys: access.screenKeys || [],

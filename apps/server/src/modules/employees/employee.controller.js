@@ -1,5 +1,6 @@
 const employeeService = require('./employee.service');
 const { validateEmployeePayload, validateEmployeeUpdatePayload } = require('./employee.validation');
+const { toEmployeePhotoPath } = require('./employeePhoto.upload');
 
 function sendError(res, error, next) {
     if (error.statusCode) {
@@ -100,9 +101,18 @@ async function unassignClient(req, res, next) {
     }
 }
 
-async function listCategories(req, res, next) {
+async function getNextEmployeeCode(req, res, next) {
     try {
-        const data = await employeeService.listCategories(req.employee);
+        const data = await employeeService.getNextEmployeeCode();
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listDepartments(req, res, next) {
+    try {
+        const data = await employeeService.listDepartments();
         return res.status(200).json(data);
     } catch (error) {
         return sendError(res, error, next);
@@ -124,7 +134,10 @@ async function updateEmployee(req, res, next) {
             });
         }
 
-        const data = await employeeService.updateEmployee(employeeId, validation.value, req.employee);
+        const data = await employeeService.updateEmployee(employeeId, {
+            ...validation.value,
+            photo: req.file ? toEmployeePhotoPath(req.file) : null,
+        }, req.employee);
         return res.status(200).json({
             message: 'Employee updated.',
             ...data,
@@ -144,7 +157,10 @@ async function createEmployee(req, res, next) {
             });
         }
 
-        const data = await employeeService.createEmployee(validation.value, req.employee);
+        const data = await employeeService.createEmployee({
+            ...validation.value,
+            photo: req.file ? toEmployeePhotoPath(req.file) : null,
+        }, req.employee);
         return res.status(201).json({
             message: 'Employee created.',
             ...data,
@@ -160,7 +176,8 @@ module.exports = {
     listAssignableClients,
     assignClient,
     unassignClient,
-    listCategories,
+    listDepartments,
+    getNextEmployeeCode,
     createEmployee,
     updateEmployee,
 };

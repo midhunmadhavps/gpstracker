@@ -14,6 +14,7 @@ const bcrypt = require('bcryptjs');
 const {
     pool,
     initializeDatabase,
+    backfillEmployeeCodes,
 } = require('../src/config/database');
 
 async function seedDatabase() {
@@ -29,85 +30,61 @@ async function seedDatabase() {
         const passwordHash = await bcrypt.hash(adminPassword, 12);
         const itPasswordHash = await bcrypt.hash('Admin@123', 12);
 
-        // 1. Seed employee groups
-        const groups = [
-            [1, 'Admin', 'Administrator group'],
-            [2, 'Manager', 'Manager group'],
-            [3, 'Employee', 'General employee group'],
-            [4, 'IT wing', 'IT wing category'],
-            [5, 'HR', 'HR group'],
-            [6, 'Accountant', 'Accountant group'],
-            [7, 'Sales', 'Sales group'],
-            [8, 'Support', 'Support group'],
-        ];
-
-        for (const [, groupName, description] of groups) {
-            await pool.execute(
-                `INSERT INTO dj_employee_group
-                    (group_name, description)
-                 VALUES (?, ?)
-                 ON DUPLICATE KEY UPDATE
-                    description = VALUES(description)`,
-                [groupName, description]
-            );
-        }
-
-        await pool.execute(
-            `UPDATE dj_employee_group
-             SET role_key = UPPER(REPLACE(group_name, ' ', '_'))
-             WHERE role_key IS NULL OR role_key = ''`
+        const [itDepartments] = await pool.execute(
+            `SELECT id FROM dj_department WHERE department_code = 'IT' LIMIT 1`
         );
-
-        const [superAdminRoles] = await pool.execute(
-            `SELECT id FROM dj_employee_group WHERE role_key = 'SUPER_ADMIN' LIMIT 1`
+        const [developerDesignations] = await pool.execute(
+            `SELECT id FROM dj_designation WHERE designation_code = 'SD' LIMIT 1`
         );
-        const [itGroups] = await pool.execute(
-            `SELECT id FROM dj_employee_group WHERE group_name = 'IT wing' LIMIT 1`
+        const [managerDesignations] = await pool.execute(
+            `SELECT id FROM dj_designation WHERE designation_code = 'ITM' LIMIT 1`
         );
-        const superAdminGroupId = superAdminRoles[0]?.id;
-        const itGroupId = itGroups[0]?.id;
+        const itDepartmentId = itDepartments[0]?.id;
+        const developerDesignationId = developerDesignations[0]?.id;
+        const managerDesignationId = managerDesignations[0]?.id;
 
-        if (!superAdminGroupId) {
-            throw new Error('Super Admin role was not created.');
-        }
-        if (!itGroupId) {
-            throw new Error('IT wing role was not created.');
+        if (!itDepartmentId || !developerDesignationId || !managerDesignationId) {
+            throw new Error('IT department and designations were not created.');
         }
 
         // 2. Seed employees
         await pool.execute(
-            `INSERT INTO dj_employee (name, email, category_id, password_hash, is_active)
-             VALUES (?, ?, ?, ?, TRUE)
+            `INSERT INTO dj_employee (name, email, department_id, designation_id, is_super_admin, password_hash, is_active)
+             VALUES (?, ?, ?, ?, TRUE, ?, TRUE)
              ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
-                category_id = VALUES(category_id),
+                department_id = VALUES(department_id),
+                designation_id = VALUES(designation_id),
+                is_super_admin = TRUE,
                 password_hash = VALUES(password_hash),
                 is_active = TRUE`,
-            ['Super Admin', adminEmail, superAdminGroupId, passwordHash]
+            ['Super Admin', adminEmail, itDepartmentId, managerDesignationId, passwordHash]
         );
 
         await pool.execute(
-            `INSERT INTO dj_employee (name, email, phone, address, category_id, password_hash)
-             VALUES (?, ?, ?, ?, ?, ?)
+            `INSERT INTO dj_employee (name, email, phone, address, department_id, designation_id, password_hash)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
                 phone = VALUES(phone),
                 address = VALUES(address),
-                category_id = VALUES(category_id),
+                department_id = VALUES(department_id),
+                designation_id = VALUES(designation_id),
                 password_hash = VALUES(password_hash)`,
-            ['Midhun', 'midhun@gmail.com', '+91 98765 41003', 'Kochi, Kerala', itGroupId, itPasswordHash]
+            ['Midhun', 'midhun@gmail.com', '+91 98765 41003', 'Kochi, Kerala', itDepartmentId, developerDesignationId, itPasswordHash]
         );
 
         await pool.execute(
-            `INSERT INTO dj_employee (name, email, phone, address, category_id, password_hash)
-             VALUES (?, ?, ?, ?, ?, ?)
+            `INSERT INTO dj_employee (name, email, phone, address, department_id, designation_id, password_hash)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                 name = VALUES(name),
                 phone = VALUES(phone),
                 address = VALUES(address),
-                category_id = VALUES(category_id),
+                department_id = VALUES(department_id),
+                designation_id = VALUES(designation_id),
                 password_hash = VALUES(password_hash)`,
-            ['Vinay', 'vinay@gmail.com', '+91 98765 41010', 'Kochi, Kerala', itGroupId, itPasswordHash]
+            ['Vinay', 'vinay@gmail.com', '+91 98765 41010', 'Kochi, Kerala', itDepartmentId, developerDesignationId, itPasswordHash]
         );
 
         // 3. Seed clients
@@ -188,8 +165,10 @@ async function seedDatabase() {
             );
         }
 
+        await backfillEmployeeCodes(pool);
         console.log('Employee seeded successfully.');
-        console.log('Employee groups seeded successfully.');
+        console.log('Departments and designations seeded successfully.');
+        console.log('Departments and designations seeded successfully.');
         console.log('Clients seeded successfully.');
         console.log('Database seeding completed.');
 

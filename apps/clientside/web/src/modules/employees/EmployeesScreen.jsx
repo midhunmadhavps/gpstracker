@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hasPrivilege } from '../../../../shared/src/modules/privileges/index.js';
+import { API_BASE_URL } from '../../api/config.js';
 import {
 	assignClientToEmployee,
 	createEmployee,
 	getAssignableClients,
 	getEmployee,
-	getEmployeeCategories,
+	getEmployeeDepartments,
 	getEmployees,
+	getNextEmployeeCode,
 	unassignClientFromEmployee,
 	updateEmployee,
 } from '../../api/employees.js';
@@ -38,14 +40,29 @@ function EmployeeTabShape({ variant }) {
 }
 
 const emptyForm = {
+	employeeCode: '',
 	name: '',
 	dob: '',
 	email: '',
 	phone: '',
 	address: '',
-	categoryId: '',
+	gender: '',
+	dateOfJoining: '',
+	employmentType: '',
+	departmentId: '',
+	designationId: '',
 	isActive: true,
 };
+
+const GENDERS = ['Male', 'Female', 'Other'];
+const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract'];
+
+function photoUrl(photo) {
+	if (!photo) {
+		return '';
+	}
+	return photo.startsWith('http') ? photo : `${API_BASE_URL}${photo}`;
+}
 
 function displayValue(value) {
 	return value ? value : '—';
@@ -111,7 +128,8 @@ export default function EmployeesScreen({ employee }) {
 	const canAddEmployee = hasPrivilege(employee, 'add_employee_privilege');
 	const canEditEmployee = hasPrivilege(employee, 'edit_employee_privilege');
 	const [employees, setEmployees] = useState([]);
-	const [categories, setCategories] = useState([]);
+	const [departments, setDepartments] = useState([]);
+	const [designations, setDesignations] = useState([]);
 	const [query, setQuery] = useState('');
 	const [page, setPage] = useState(1);
 	const [total, setTotal] = useState(0);
@@ -123,6 +141,8 @@ export default function EmployeesScreen({ employee }) {
 	const [editingEmployeeId, setEditingEmployeeId] = useState(null);
 	const [showPassword, setShowPassword] = useState(true);
 	const [form, setForm] = useState(emptyForm);
+	const [photoFile, setPhotoFile] = useState(null);
+	const [photoPreview, setPhotoPreview] = useState('');
 	const [viewEmployee, setViewEmployee] = useState(null);
 	const [assignedClients, setAssignedClients] = useState([]);
 	const [assignedPage, setAssignedPage] = useState(1);
@@ -201,11 +221,17 @@ export default function EmployeesScreen({ employee }) {
 		return `Showing ${from}-${to} of ${assignTotal}`;
 	}, [assignPage, assignTotal]);
 
-	async function loadCategories() {
-		const categoryData = await getEmployeeCategories();
-		const nextCategories = categoryData.categories || [];
-		setCategories(nextCategories);
-		return { nextCategories };
+	async function loadDepartments() {
+		const departmentData = await getEmployeeDepartments();
+		const nextDepartments = departmentData.departments || [];
+		const nextDesignations = departmentData.designations || [];
+		setDepartments(nextDepartments);
+		setDesignations(nextDesignations);
+		return { nextDepartments, nextDesignations };
+	}
+
+	function designationsForDepartment(departmentId, nextDesignations = designations) {
+		return nextDesignations.filter((item) => String(item.departmentId) === String(departmentId));
 	}
 
 	async function openForm() {
@@ -218,10 +244,19 @@ export default function EmployeesScreen({ employee }) {
 		setEditingEmployeeId(null);
 
 		try {
-			const { nextCategories } = await loadCategories();
+			const [{ nextDepartments, nextDesignations }, nextCode] = await Promise.all([
+				loadDepartments(),
+				getNextEmployeeCode(),
+			]);
+			const departmentId = nextDepartments[0] ? String(nextDepartments[0].departmentId) : '';
+			const departmentDesignations = designationsForDepartment(departmentId, nextDesignations);
+			setPhotoFile(null);
+			setPhotoPreview('');
 			setForm({
 				...emptyForm,
-				categoryId: nextCategories[0] ? String(nextCategories[0].categoryId) : '',
+				employeeCode: nextCode.employeeCode || '',
+				departmentId,
+				designationId: departmentDesignations[0] ? String(departmentDesignations[0].designationId) : '',
 			});
 			setShowForm(true);
 		} catch (error) {
@@ -270,7 +305,7 @@ export default function EmployeesScreen({ employee }) {
 	}
 
 	function openAssignForm() {
-		if (!viewEmployee || viewEmployee.roleKey !== 'EMPLOYEE') {
+		if (!viewEmployee || !viewEmployee.canAssignClients) {
 			return;
 		}
 
@@ -346,14 +381,27 @@ export default function EmployeesScreen({ employee }) {
 		setEditingEmployeeId(item.employeeId);
 
 		try {
-			const { nextCategories } = await loadCategories();
+			const { nextDepartments, nextDesignations } = await loadDepartments();
+			const departmentId = item.departmentId
+				? String(item.departmentId)
+				: (nextDepartments[0] ? String(nextDepartments[0].departmentId) : '');
+			const departmentDesignations = designationsForDepartment(departmentId, nextDesignations);
+			setPhotoFile(null);
+			setPhotoPreview(photoUrl(item.photo));
 			setForm({
+				employeeCode: item.employeeCode || item.idNumber || '',
 				name: item.name || '',
 				dob: item.dob || '',
 				email: item.email || '',
 				phone: item.phone || '',
 				address: item.address || '',
-				categoryId: item.categoryId ? String(item.categoryId) : (nextCategories[0] ? String(nextCategories[0].categoryId) : ''),
+				gender: item.gender || '',
+				dateOfJoining: item.dateOfJoining || '',
+				employmentType: item.employmentType || '',
+				departmentId,
+				designationId: item.designationId
+					? String(item.designationId)
+					: (departmentDesignations[0] ? String(departmentDesignations[0].designationId) : ''),
 				isActive: Boolean(item.isActive),
 			});
 			setShowForm(true);
@@ -368,6 +416,13 @@ export default function EmployeesScreen({ employee }) {
 		}
 		setShowForm(false);
 		setEditingEmployeeId(null);
+		setPhotoFile(null);
+		setPhotoPreview('');
+	}
+
+	function updatePhoto(file) {
+		setPhotoFile(file || null);
+		setPhotoPreview(file ? URL.createObjectURL(file) : photoPreview);
 	}
 
 	function updateField(field, value) {
@@ -392,8 +447,8 @@ export default function EmployeesScreen({ employee }) {
 			return;
 		}
 
-		if (!form.name.trim() || !form.dob || !form.email.trim() || !form.categoryId) {
-			showError('Enter name, date of birth, mail ID, and category to continue.');
+		if (!form.name.trim() || !form.dob || !form.email.trim() || !form.departmentId || !form.designationId || !form.gender || !form.dateOfJoining || !form.employmentType) {
+			showError('Enter name, date of birth, mail ID, gender, date of joining, employment type, department, and designation to continue.');
 			return;
 		}
 
@@ -412,16 +467,20 @@ export default function EmployeesScreen({ employee }) {
 					email: form.email.trim(),
 					phone: form.phone.trim(),
 					address: form.address.trim(),
-					categoryId: Number(form.categoryId),
+					gender: form.gender,
+					dateOfJoining: form.dateOfJoining,
+					employmentType: form.employmentType,
+					departmentId: Number(form.departmentId),
+					designationId: Number(form.designationId),
 					isActive: Boolean(form.isActive),
-				});
+				}, photoFile);
 				await loadEmployees(page, query);
 				if (viewEmployee && Number(viewEmployee.employeeId) === Number(editingEmployeeId)) {
 					const details = await getEmployee(editingEmployeeId);
 					setViewEmployee(details.employee);
 					setAssignedClients(details.assignedClients || []);
 					setAssignedPage(1);
-					if (details.employee?.roleKey !== 'EMPLOYEE') {
+					if (!details.employee?.canAssignClients) {
 						setDetailsTab('details');
 					}
 				}
@@ -437,8 +496,12 @@ export default function EmployeesScreen({ employee }) {
 				email: form.email.trim(),
 				phone: form.phone.trim(),
 				address: form.address.trim(),
-				categoryId: Number(form.categoryId),
-			});
+				gender: form.gender,
+				dateOfJoining: form.dateOfJoining,
+				employmentType: form.employmentType,
+				departmentId: Number(form.departmentId),
+				designationId: Number(form.designationId),
+			}, photoFile);
 			await loadEmployees(1, query);
 			setPage(1);
 			setShowForm(false);
@@ -446,6 +509,7 @@ export default function EmployeesScreen({ employee }) {
 				title: 'Employee added',
 				message: 'Share these login details with the new employee.',
 				details: [
+					{ label: 'Employee ID', value: data.employee?.employeeCode || form.employeeCode },
 					{ label: 'Mail ID', value: data.employee?.email || form.email.trim() },
 					{ label: 'Default password', value: data.password || generatedPassword },
 				],
@@ -502,6 +566,28 @@ export default function EmployeesScreen({ employee }) {
 
 				<form className="employees-form" onSubmit={handleSubmit}>
 					<label>
+						Employee ID
+						<input
+							readOnly
+							value={form.employeeCode}
+						/>
+					</label>
+					<label>
+						Photo
+						<input
+							accept="image/jpeg,image/png,image/webp"
+							type="file"
+							onChange={(event) => updatePhoto(event.target.files?.[0] || null)}
+						/>
+					</label>
+					<div className="employees-photo-preview">
+						{photoPreview ? (
+							<img alt="Employee photograph preview" src={photoPreview} />
+						) : (
+							<span>Photo preview</span>
+						)}
+					</div>
+					<label>
 						Name
 						<input
 							value={form.name}
@@ -539,15 +625,73 @@ export default function EmployeesScreen({ employee }) {
 						/>
 					</label>
 					<label>
-						Category
+						Gender
 						<select
-							value={form.categoryId}
-							onChange={(event) => updateField('categoryId', event.target.value)}
+							value={form.gender}
+							onChange={(event) => updateField('gender', event.target.value)}
 						>
-							<option value="">Select category</option>
-							{categories.map((category) => (
-								<option key={category.categoryId} value={category.categoryId}>
-									{category.categoryName}
+							<option value="">Select gender</option>
+							{GENDERS.map((gender) => (
+								<option key={gender} value={gender}>
+									{gender}
+								</option>
+							))}
+						</select>
+					</label>
+					<label>
+						Date of joining
+						<input
+							type="date"
+							value={form.dateOfJoining}
+							onChange={(event) => updateField('dateOfJoining', event.target.value)}
+						/>
+					</label>
+					<label>
+						Employment type
+						<select
+							value={form.employmentType}
+							onChange={(event) => updateField('employmentType', event.target.value)}
+						>
+							<option value="">Select employment type</option>
+							{EMPLOYMENT_TYPES.map((employmentType) => (
+								<option key={employmentType} value={employmentType}>
+									{employmentType}
+								</option>
+							))}
+						</select>
+					</label>
+					<label>
+						Department
+						<select
+							value={form.departmentId}
+							onChange={(event) => {
+								const departmentId = event.target.value;
+								const departmentDesignations = designationsForDepartment(departmentId);
+								setForm((current) => ({
+									...current,
+									departmentId,
+									designationId: departmentDesignations[0] ? String(departmentDesignations[0].designationId) : '',
+								}));
+							}}
+						>
+							<option value="">Select department</option>
+							{departments.map((department) => (
+								<option key={department.departmentId} value={department.departmentId}>
+									{department.departmentName}
+								</option>
+							))}
+						</select>
+					</label>
+					<label>
+						Designation
+						<select
+							value={form.designationId}
+							onChange={(event) => updateField('designationId', event.target.value)}
+						>
+							<option value="">Select designation</option>
+							{designationsForDepartment(form.departmentId).map((designation) => (
+								<option key={designation.designationId} value={designation.designationId}>
+									{designation.designationName}
 								</option>
 							))}
 						</select>
@@ -684,12 +828,16 @@ export default function EmployeesScreen({ employee }) {
 
 	if (viewEmployee) {
 		const details = [
-			{ label: 'ID number', value: displayValue(viewEmployee.idNumber) },
+			{ label: 'Employee ID', value: displayValue(viewEmployee.employeeCode || viewEmployee.idNumber) },
 			{ label: 'Date of birth', value: formatDob(viewEmployee.dob) },
 			{ label: 'Mail ID', value: displayValue(viewEmployee.email) },
 			{ label: 'Number', value: displayValue(viewEmployee.phone) },
 			{ label: 'Address', value: displayValue(viewEmployee.address) },
-			{ label: 'Category', value: displayValue(viewEmployee.categoryName) },
+			{ label: 'Gender', value: displayValue(viewEmployee.gender) },
+			{ label: 'Date of joining', value: formatDob(viewEmployee.dateOfJoining) },
+			{ label: 'Employment type', value: displayValue(viewEmployee.employmentType) },
+			{ label: 'Department', value: displayValue(viewEmployee.departmentName) },
+			{ label: 'Designation', value: displayValue(viewEmployee.designationName) },
 		];
 
 		return (
@@ -718,7 +866,7 @@ export default function EmployeesScreen({ employee }) {
 						{detailsTab === 'details' ? <EmployeeTabShape variant="start" /> : null}
 						<span>Details</span>
 					</button>
-					{viewEmployee.roleKey === 'EMPLOYEE' ? (
+					{viewEmployee.canAssignClients ? (
 						<button
 							aria-selected={detailsTab === 'assigned'}
 							className={detailsTab === 'assigned' ? 'employees-tab active' : 'employees-tab'}
@@ -732,13 +880,18 @@ export default function EmployeesScreen({ employee }) {
 					) : null}
 				</div>
 
-				{detailsTab === 'details' || viewEmployee.roleKey !== 'EMPLOYEE' ? (
+				{detailsTab === 'details' || !viewEmployee.canAssignClients ? (
 				<>
 				{canEditEmployee ? (
 					<div className="employees-detail-actions">
 						<button className="employees-add-button" type="button" onClick={() => openEditForm(viewEmployee)}>
 							Edit
 						</button>
+					</div>
+				) : null}
+				{viewEmployee.photo ? (
+					<div className="employees-photo-preview employees-details-photo">
+						<img alt={`${viewEmployee.name || 'Employee'} photograph`} src={photoUrl(viewEmployee.photo)} />
 					</div>
 				) : null}
 				<dl className="employees-details">
@@ -760,7 +913,7 @@ export default function EmployeesScreen({ employee }) {
 				</>
 				) : null}
 
-				{viewEmployee.roleKey === 'EMPLOYEE' && detailsTab === 'assigned' ? (
+				{viewEmployee.canAssignClients && detailsTab === 'assigned' ? (
 					<div className="employees-assigned">
 						<div className="employees-assigned-head">
 							<div>
@@ -869,7 +1022,7 @@ export default function EmployeesScreen({ employee }) {
 				<div className="employees-header-actions">
 					<input
 						className="employees-search"
-						placeholder="Search name, DOB, mail ID, number, address, or category"
+						placeholder="Search employee ID, name, DOB, mail ID, number, address, department, or designation"
 						type="search"
 						value={query}
 						onChange={(event) => updateQuery(event.target.value)}
@@ -893,13 +1046,16 @@ export default function EmployeesScreen({ employee }) {
 					<table className="employees-table">
 						<thead>
 							<tr>
-								<th>ID number</th>
+								<th>Employee ID</th>
 								<th>Name</th>
 								<th>DOB</th>
 								<th>Mail ID</th>
 								<th>Number</th>
 								<th>Address</th>
-								<th>Category</th>
+								<th>Gender</th>
+								<th>Employment type</th>
+								<th>Department</th>
+								<th>Designation</th>
 								<th>Active</th>
 								<th>View</th>
 							</tr>
@@ -907,15 +1063,18 @@ export default function EmployeesScreen({ employee }) {
 						<tbody>
 							{employees.map((item) => (
 								<tr key={item.employeeId}>
-									<td>{displayValue(item.idNumber)}</td>
+									<td>{displayValue(item.employeeCode || item.idNumber)}</td>
 									<td>{displayValue(item.name)}</td>
 									<td>{formatDob(item.dob)}</td>
 									<td>{displayValue(item.email)}</td>
 									<td>{displayValue(item.phone)}</td>
 									<td>{displayValue(item.address)}</td>
+									<td>{displayValue(item.gender)}</td>
+									<td>{displayValue(item.employmentType)}</td>
 									<td>
-										<span className="employees-category">{displayValue(item.categoryName)}</span>
+										<span className="employees-category">{displayValue(item.departmentName)}</span>
 									</td>
+									<td>{displayValue(item.designationName)}</td>
 									<td>
 										<span className={item.isActive ? 'employees-status enable' : 'employees-status disable'}>
 											{item.isActive ? 'Enable' : 'Disable'}

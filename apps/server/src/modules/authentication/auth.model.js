@@ -6,16 +6,20 @@ async function findEmployeeByEmail(email) {
             e.employee_id,
             e.name,
             e.email,
-            e.category_id,
+            e.department_id,
+            e.designation_id,
             e.password_hash,
             e.is_active,
-            g.group_name,
-            g.role_key,
-            g.is_super_admin,
-            g.is_active AS role_active
+            e.is_super_admin,
+            dept.department_name,
+            des.designation_name,
+            des.designation_code,
+            dept.status AS role_active
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g
-            ON g.id = e.category_id
+         LEFT JOIN dj_department dept
+            ON dept.id = e.department_id
+         LEFT JOIN dj_designation des
+            ON des.id = e.designation_id
          WHERE e.email = ?
          LIMIT 1`,
         [email]
@@ -30,17 +34,21 @@ async function findEmployeeById(employeeId) {
             e.employee_id,
             e.name,
             e.email,
-            e.category_id,
+            e.department_id,
+            e.designation_id,
             e.is_active,
-            g.group_name,
-            g.role_key,
-            g.is_super_admin,
-            g.is_active AS role_active,
+            e.is_super_admin,
+            dept.department_name,
+            des.designation_name,
+            des.designation_code,
+            dept.status AS role_active,
             e.created_at,
             e.updated_at
          FROM dj_employee e
-         LEFT JOIN dj_employee_group g
-            ON g.id = e.category_id
+         LEFT JOIN dj_department dept
+            ON dept.id = e.department_id
+         LEFT JOIN dj_designation des
+            ON des.id = e.designation_id
          WHERE e.employee_id = ?
          LIMIT 1`,
         [employeeId]

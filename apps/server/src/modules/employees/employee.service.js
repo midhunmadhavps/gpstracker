@@ -11,16 +11,44 @@ function httpError(message, statusCode) {
 function toPublicEmployee(row) {
     return {
         employeeId: Number(row.employee_id),
-        idNumber: String(row.employee_id),
+        employeeCode: row.employee_code || '',
+        idNumber: row.employee_code || String(row.employee_id),
         name: row.name || '',
         dob: row.dob || '',
         email: row.email,
         phone: row.phone || '',
         address: row.address || '',
-        categoryId: row.category_id ? Number(row.category_id) : null,
-        categoryName: row.group_name || '',
-        roleKey: row.role_key || '',
+        photo: row.photo || '',
+        gender: row.gender || '',
+        dateOfJoining: row.date_of_joining || '',
+        employmentType: row.employment_type || '',
+        departmentId: row.department_id ? Number(row.department_id) : null,
+        departmentName: row.department_name || '',
+        designationId: row.designation_id ? Number(row.designation_id) : null,
+        designationName: row.designation_name || '',
+        designationCode: row.designation_code || '',
+        categoryName: row.department_name || '',
+        canAssignClients: isFieldDesignation(row.designation_code),
+        isSuperAdmin: Boolean(row.is_super_admin),
         isActive: Boolean(row.is_active),
+    };
+}
+
+const FIELD_DESIGNATION_CODES = new Set(['SD', 'HRE', 'SE', 'ACC', 'SPE']);
+
+function isFieldDesignation(designationCode) {
+    return FIELD_DESIGNATION_CODES.has(String(designationCode || ''));
+}
+
+function nextEmployeeCode(latestCode) {
+    const currentNumber = latestCode ? Number(String(latestCode).slice(4)) : 99;
+    const nextNumber = Number.isFinite(currentNumber) ? Math.max(100, currentNumber + 1) : 100;
+    return `EMP-${nextNumber}`;
+}
+
+async function getNextEmployeeCode() {
+    return {
+        employeeCode: nextEmployeeCode(await employeeModel.findLatestEmployeeCode()),
     };
 }
 
@@ -63,7 +91,7 @@ async function getEmployee(employeeId) {
     }
 
     const publicEmployee = toPublicEmployee(employee);
-    const assignedClients = publicEmployee.roleKey === 'EMPLOYEE'
+    const assignedClients = publicEmployee.canAssignClients
         ? (await employeeModel.listAssignedClients(employeeId)).map(toPublicAssignedClient)
         : [];
 
@@ -75,17 +103,17 @@ async function getEmployee(employeeId) {
 
 function toPublicAssignableClient(row, employeeId) {
     const assignedEmployeeId = row.employee_id ? Number(row.employee_id) : null;
-    const assignedRoleKey = row.assigned_role_key || '';
+    const assignedDesignationCode = row.assigned_designation_code || '';
     const assignedToCurrent = assignedEmployeeId === Number(employeeId);
-    const assignedToEmployeeRole = Boolean(assignedEmployeeId) && assignedRoleKey === 'EMPLOYEE';
+    const assignedToFieldEmployee = Boolean(assignedEmployeeId) && isFieldDesignation(assignedDesignationCode);
 
     return {
         clientId: Number(row.client_id),
         clientName: row.client_name || '',
         assignedEmployeeId,
         assignedEmployeeName: row.assigned_employee_name || '',
-        assignedRoleKey,
-        canAssign: !assignedToCurrent && !assignedToEmployeeRole,
+        assignedDesignationCode,
+        canAssign: !assignedToCurrent && !assignedToFieldEmployee,
     };
 }
 
@@ -94,8 +122,8 @@ async function requireEmployeeRole(employeeId) {
     if (!employee) {
         throw httpError('Employee not found.', 404);
     }
-    if ((employee.role_key || '') !== 'EMPLOYEE') {
-        throw httpError('Clients can only be assigned to an Employee role.', 400);
+    if (!isFieldDesignation(employee.designation_code)) {
+        throw httpError('Clients can only be assigned to a field designation.', 400);
     }
     return employee;
 }
@@ -133,7 +161,7 @@ async function assignClient(employeeId, clientId) {
     if (assignedEmployeeId === Number(employeeId)) {
         throw httpError('This client is already assigned to this employee.', 400);
     }
-    if (assignedEmployeeId && client.assigned_role_key === 'EMPLOYEE') {
+    if (assignedEmployeeId && isFieldDesignation(client.assigned_designation_code)) {
         throw httpError('This client is already assigned to an employee.', 400);
     }
 
@@ -156,17 +184,42 @@ async function unassignClient(employeeId, clientId) {
     return getEmployee(employeeId);
 }
 
-async function listCategories(actor) {
-    const rows = await employeeModel.listCategories();
+async function listDepartments() {
+    const [departments, designations] = await Promise.all([
+        employeeModel.listDepartments(),
+        employeeModel.listDesignations(),
+    ]);
+
     return {
-        categories: rows
-            .filter((row) => actor?.isSuperAdmin || !row.is_super_admin)
-            .map((row) => ({
-                categoryId: Number(row.id),
-                categoryName: row.group_name,
-                isSuperAdmin: Boolean(row.is_super_admin),
-            })),
+        departments: departments.map((row) => ({
+            departmentId: Number(row.id),
+            departmentName: row.department_name,
+            departmentCode: row.department_code || '',
+        })),
+        designations: designations.map((row) => ({
+            designationId: Number(row.id),
+            departmentId: Number(row.department_id),
+            designationName: row.designation_name,
+            designationCode: row.designation_code || '',
+        })),
     };
+}
+
+async function requireDepartmentAndDesignation(departmentId, designationId) {
+    const department = await employeeModel.findDepartmentById(departmentId);
+    if (!department || Number(department.status) !== 1) {
+        throw httpError('Select an active department.', 400);
+    }
+
+    const designation = await employeeModel.findDesignationById(designationId);
+    if (!designation || Number(designation.status) !== 1) {
+        throw httpError('Select an active designation.', 400);
+    }
+    if (Number(designation.department_id) !== Number(departmentId)) {
+        throw httpError('Select a designation that belongs to the selected department.', 400);
+    }
+
+    return { department, designation };
 }
 
 async function updateEmployee(employeeId, payload, actor) {
@@ -175,21 +228,12 @@ async function updateEmployee(employeeId, payload, actor) {
         throw httpError('Employee not found.', 404);
     }
 
-    const category = await employeeModel.findCategoryById(payload.categoryId);
-    if (!category || !category.is_active) {
-        throw httpError('Select an active category.', 400);
-    }
-    if (category.is_super_admin && !actor?.isSuperAdmin) {
-        throw httpError('Only Super Admin can assign the Super Admin category.', 403);
-    }
+    await requireDepartmentAndDesignation(payload.departmentId, payload.designationId);
 
-    const currentCategory = employee.category_id
-        ? await employeeModel.findCategoryById(employee.category_id)
-        : null;
-    if (currentCategory?.is_super_admin && !actor?.isSuperAdmin) {
+    if (employee.is_super_admin && !actor?.isSuperAdmin) {
         throw httpError('Only Super Admin can edit a Super Admin employee.', 403);
     }
-    if (currentCategory?.is_super_admin && payload.isActive === false) {
+    if (employee.is_super_admin && payload.isActive === false) {
         throw httpError('Super Admin cannot be disabled.', 400);
     }
     if (Number(actor?.employeeId) === Number(employeeId) && payload.isActive === false) {
@@ -201,7 +245,10 @@ async function updateEmployee(employeeId, payload, actor) {
         throw httpError('Mail ID already exists.', 400);
     }
 
-    await employeeModel.updateEmployee(employeeId, payload);
+    await employeeModel.updateEmployee(employeeId, {
+        ...payload,
+        photo: payload.photo || employee.photo || null,
+    });
     const updated = await employeeModel.findById(employeeId);
     return {
         employee: toPublicEmployee(updated),
@@ -209,24 +256,24 @@ async function updateEmployee(employeeId, payload, actor) {
 }
 
 async function createEmployee(payload, actor) {
-    const category = await employeeModel.findCategoryById(payload.categoryId);
-    if (!category || !category.is_active) {
-        throw httpError('Select an active category.', 400);
-    }
-    if (category.is_super_admin && !actor?.isSuperAdmin) {
-        throw httpError('Only Super Admin can create a Super Admin employee.', 403);
-    }
+    await requireDepartmentAndDesignation(payload.departmentId, payload.designationId);
     if (await employeeModel.findByEmail(payload.email)) {
         throw httpError('Mail ID already exists.', 400);
     }
 
     const employeeId = await employeeModel.createEmployee({
+        employeeCode: nextEmployeeCode(await employeeModel.findLatestEmployeeCode()),
         name: payload.name,
         email: payload.email,
         phone: payload.phone,
         address: payload.address,
         dob: payload.dob,
-        categoryId: payload.categoryId,
+        departmentId: payload.departmentId,
+        designationId: payload.designationId,
+        photo: payload.photo || null,
+        gender: payload.gender,
+        dateOfJoining: payload.dateOfJoining,
+        employmentType: payload.employmentType,
         passwordHash: await bcrypt.hash(payload.password || buildEmployeePassword(payload.name, payload.dob), 12),
     });
     const employee = await employeeModel.findById(employeeId);
@@ -243,7 +290,8 @@ module.exports = {
     listAssignableClients,
     assignClient,
     unassignClient,
-    listCategories,
+    listDepartments,
+    getNextEmployeeCode,
     createEmployee,
     updateEmployee,
 };
