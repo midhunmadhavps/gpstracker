@@ -1,10 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hasPrivilege } from '../../../../shared/src/modules/privileges/index.js';
-import { createEmployee, getEmployee, getEmployeeCategories, getEmployees, updateEmployee } from '../../api/employees.js';
+import {
+	assignClientToEmployee,
+	createEmployee,
+	getAssignableClients,
+	getEmployee,
+	getEmployeeCategories,
+	getEmployees,
+	unassignClientFromEmployee,
+	updateEmployee,
+} from '../../api/employees.js';
 import { usePopup } from '../popup/index.js';
 import './EmployeesScreen.css';
 
 const PAGE_SIZE = 5;
+
+function EmployeeTabShape({ variant }) {
+	if (variant === 'start') {
+		return (
+			<svg className="employees-tab-shape start" viewBox="0 0 210 56" aria-hidden="true">
+				<path
+					d="M0 0H148C164 0 168 7 168 16C168 30 173 41 186 49C194 54 202 56 210 56H0V0Z"
+					fill="#ffffff"
+				/>
+			</svg>
+		);
+	}
+
+	return (
+		<svg className="employees-tab-shape middle" viewBox="0 0 240 56" aria-hidden="true">
+			<path
+				d="M70 0H170C186 0 190 7 190 16C190 30 195 41 208 49C216 54 224 56 232 56H8C16 56 24 54 32 49C45 41 50 30 50 16C50 7 54 0 70 0Z"
+				fill="#ffffff"
+			/>
+		</svg>
+	);
+}
 
 const emptyForm = {
 	name: '',
@@ -76,7 +107,7 @@ function EyeIcon({ hidden }) {
 }
 
 export default function EmployeesScreen({ employee }) {
-	const { showSuccess, showError } = usePopup();
+	const { showSuccess, showError, showConfirm } = usePopup();
 	const canAddEmployee = hasPrivilege(employee, 'add_employee_privilege');
 	const canEditEmployee = hasPrivilege(employee, 'edit_employee_privilege');
 	const [employees, setEmployees] = useState([]);
@@ -96,6 +127,13 @@ export default function EmployeesScreen({ employee }) {
 	const [assignedClients, setAssignedClients] = useState([]);
 	const [assignedPage, setAssignedPage] = useState(1);
 	const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+	const [showAssignForm, setShowAssignForm] = useState(false);
+	const [assignClients, setAssignClients] = useState([]);
+	const [assignPage, setAssignPage] = useState(1);
+	const [assignTotal, setAssignTotal] = useState(0);
+	const [assignTotalPages, setAssignTotalPages] = useState(1);
+	const [isAssignLoading, setIsAssignLoading] = useState(false);
+	const [detailsTab, setDetailsTab] = useState('details');
 	const generatedPassword = buildEmployeePassword(form.name, form.dob);
 
 	async function loadEmployees(nextPage = page, nextQuery = query) {
@@ -154,6 +192,15 @@ export default function EmployeesScreen({ employee }) {
 		return `Showing ${from}-${to} of ${assignedClients.length}`;
 	}, [assignedClients.length, assignedPage]);
 
+	const assignPageLabel = useMemo(() => {
+		if (!assignTotal) {
+			return '0 clients';
+		}
+		const from = (assignPage - 1) * PAGE_SIZE + 1;
+		const to = Math.min(assignPage * PAGE_SIZE, assignTotal);
+		return `Showing ${from}-${to} of ${assignTotal}`;
+	}, [assignPage, assignTotal]);
+
 	async function loadCategories() {
 		const categoryData = await getEmployeeCategories();
 		const nextCategories = categoryData.categories || [];
@@ -186,6 +233,7 @@ export default function EmployeesScreen({ employee }) {
 		setViewEmployee(item);
 		setAssignedClients([]);
 		setAssignedPage(1);
+		setDetailsTab('details');
 		setIsLoadingDetails(true);
 
 		try {
@@ -203,6 +251,90 @@ export default function EmployeesScreen({ employee }) {
 		setViewEmployee(null);
 		setAssignedClients([]);
 		setAssignedPage(1);
+		setDetailsTab('details');
+		setShowAssignForm(false);
+		setAssignClients([]);
+		setAssignPage(1);
+	}
+
+	async function loadAssignableClients(employeeId, nextPage = assignPage) {
+		const data = await getAssignableClients(employeeId, {
+			page: nextPage,
+			pageSize: PAGE_SIZE,
+		});
+		setAssignClients(data.clients || []);
+		setAssignTotal(data.total || 0);
+		setAssignTotalPages(data.totalPages || 1);
+		setAssignPage(data.page || nextPage);
+		return data;
+	}
+
+	function openAssignForm() {
+		if (!viewEmployee || viewEmployee.roleKey !== 'EMPLOYEE') {
+			return;
+		}
+
+		setAssignPage(1);
+		setShowAssignForm(true);
+	}
+
+	function closeAssignForm() {
+		if (isSaving) {
+			return;
+		}
+		setShowAssignForm(false);
+	}
+
+	async function handleAssignClient(client) {
+		if (!viewEmployee || !client.canAssign) {
+			return;
+		}
+
+		setIsSaving(true);
+		try {
+			const data = await assignClientToEmployee(viewEmployee.employeeId, client.clientId);
+			setViewEmployee(data.employee || viewEmployee);
+			setAssignedClients(data.assignedClients || []);
+			setAssignedPage(1);
+			await loadAssignableClients(viewEmployee.employeeId, assignPage);
+			showSuccess('Client assigned.');
+		} catch (error) {
+			showError(error.message || 'Unable to assign client.');
+		} finally {
+			setIsSaving(false);
+		}
+	}
+
+	async function handleUnassignClient(client) {
+		if (!viewEmployee) {
+			return;
+		}
+
+		const confirmed = await showConfirm({
+			title: 'Unassign client',
+			message: `Unassign ${client.clientName || 'this client'} from ${viewEmployee.name || 'this employee'}?`,
+			confirmLabel: 'Unassign',
+			cancelLabel: 'Cancel',
+		});
+
+		if (!confirmed) {
+			return;
+		}
+
+		setIsSaving(true);
+		try {
+			const data = await unassignClientFromEmployee(viewEmployee.employeeId, client.clientId);
+			const nextClients = data.assignedClients || [];
+			const nextTotalPages = Math.max(1, Math.ceil(nextClients.length / PAGE_SIZE));
+			setViewEmployee(data.employee || viewEmployee);
+			setAssignedClients(nextClients);
+			setAssignedPage((current) => Math.min(current, nextTotalPages));
+			showSuccess('Client unassigned.');
+		} catch (error) {
+			showError(error.message || 'Unable to unassign client.');
+		} finally {
+			setIsSaving(false);
+		}
 	}
 
 	async function openEditForm(item) {
@@ -289,6 +421,9 @@ export default function EmployeesScreen({ employee }) {
 					setViewEmployee(details.employee);
 					setAssignedClients(details.assignedClients || []);
 					setAssignedPage(1);
+					if (details.employee?.roleKey !== 'EMPLOYEE') {
+						setDetailsTab('details');
+					}
 				}
 				setShowForm(false);
 				setEditingEmployeeId(null);
@@ -321,6 +456,30 @@ export default function EmployeesScreen({ employee }) {
 			setIsSaving(false);
 		}
 	}
+
+	useEffect(() => {
+		if (!showAssignForm || !viewEmployee) {
+			return undefined;
+		}
+
+		let isMounted = true;
+		setIsAssignLoading(true);
+		loadAssignableClients(viewEmployee.employeeId, assignPage)
+			.catch((error) => {
+				if (isMounted) {
+					showError(error.message || 'Unable to load clients.');
+				}
+			})
+			.finally(() => {
+				if (isMounted) {
+					setIsAssignLoading(false);
+				}
+			});
+
+		return () => {
+			isMounted = false;
+		};
+	}, [showAssignForm, assignPage, viewEmployee?.employeeId]);
 
 	const canShowForm = showForm && ((formMode === 'add' && canAddEmployee) || (formMode === 'edit' && canEditEmployee));
 	const formModal = canShowForm ? (
@@ -437,6 +596,91 @@ export default function EmployeesScreen({ employee }) {
 			</div>
 		</div>
 	) : null;
+	const assignModal = showAssignForm ? (
+		<div className="employees-modal-backdrop" onClick={closeAssignForm}>
+			<div
+				aria-labelledby="assign-client-title"
+				aria-modal="true"
+				className="employees-modal employees-assign-modal"
+				role="dialog"
+				onClick={(event) => event.stopPropagation()}
+			>
+				<div className="employees-modal-head">
+					<h3 id="assign-client-title">Assign client</h3>
+					<button className="employees-modal-close" type="button" onClick={closeAssignForm}>
+						Close
+					</button>
+				</div>
+
+				{isAssignLoading ? <p className="employees-empty">Loading clients...</p> : null}
+
+				{!isAssignLoading && assignClients.length === 0 ? (
+					<p className="employees-empty">No clients found.</p>
+				) : null}
+
+				{!isAssignLoading && assignClients.length > 0 ? (
+					<div className="employees-table-wrap employees-assign-table">
+						<table className="employees-table">
+							<thead>
+								<tr>
+									<th>Client name</th>
+									<th>Assigned employee</th>
+									<th>Assign</th>
+								</tr>
+							</thead>
+							<tbody>
+								{assignClients.map((client) => (
+									<tr key={client.clientId}>
+										<td>{displayValue(client.clientName)}</td>
+										<td>{displayValue(client.assignedEmployeeName)}</td>
+										<td>
+											<button
+												className="employees-add-button employees-assign-button"
+												disabled={!client.canAssign || isSaving}
+												type="button"
+												onClick={() => handleAssignClient(client)}
+											>
+												{client.assignedEmployeeId === viewEmployee?.employeeId
+													? 'Assigned'
+													: client.canAssign
+														? 'Assign'
+														: 'Assigned'}
+											</button>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				) : null}
+
+				{!isAssignLoading && assignTotal > 0 ? (
+					<div className="employees-pager">
+						<span>{assignPageLabel}</span>
+						<div className="employees-pager-actions">
+							<button
+								className="employees-cancel-button"
+								disabled={assignPage <= 1}
+								type="button"
+								onClick={() => setAssignPage((current) => Math.max(1, current - 1))}
+							>
+								Previous
+							</button>
+							<span>Page {assignPage} of {assignTotalPages}</span>
+							<button
+								className="employees-cancel-button"
+								disabled={assignPage >= assignTotalPages}
+								type="button"
+								onClick={() => setAssignPage((current) => current + 1)}
+							>
+								Next
+							</button>
+						</div>
+					</div>
+				) : null}
+			</div>
+		</div>
+	) : null;
 
 	if (viewEmployee) {
 		const details = [
@@ -467,6 +711,33 @@ export default function EmployeesScreen({ employee }) {
 					</div>
 				</div>
 
+				<div className="employees-detail-panel">
+				<div className="employees-tabs" role="tablist" aria-label="Employee details sections">
+					<button
+						aria-selected={detailsTab === 'details'}
+						className={detailsTab === 'details' ? 'employees-tab active' : 'employees-tab'}
+						role="tab"
+						type="button"
+						onClick={() => setDetailsTab('details')}
+					>
+						{detailsTab === 'details' ? <EmployeeTabShape variant="start" /> : null}
+						<span>Details</span>
+					</button>
+					{viewEmployee.roleKey === 'EMPLOYEE' ? (
+						<button
+							aria-selected={detailsTab === 'assigned'}
+							className={detailsTab === 'assigned' ? 'employees-tab active' : 'employees-tab'}
+							role="tab"
+							type="button"
+							onClick={() => setDetailsTab('assigned')}
+						>
+							{detailsTab === 'assigned' ? <EmployeeTabShape variant="middle" /> : null}
+							<span>Assigned</span>
+						</button>
+					) : null}
+				</div>
+
+				{detailsTab === 'details' || viewEmployee.roleKey !== 'EMPLOYEE' ? (
 				<dl className="employees-details">
 					{details.map((item) => (
 						<div key={item.label}>
@@ -483,16 +754,22 @@ export default function EmployeesScreen({ employee }) {
 						</dd>
 					</div>
 				</dl>
+				) : null}
 
-				{viewEmployee.roleKey === 'EMPLOYEE' ? (
+				{viewEmployee.roleKey === 'EMPLOYEE' && detailsTab === 'assigned' ? (
 					<div className="employees-assigned">
 						<div className="employees-assigned-head">
-							<h3>Assigned clients</h3>
-							<p>
-								{isLoadingDetails
-									? 'Loading assigned clients...'
-									: `${assignedClients.length} client${assignedClients.length === 1 ? '' : 's'} assigned to this employee.`}
-							</p>
+							<div>
+								<h3>Assigned clients</h3>
+								<p>
+									{isLoadingDetails
+										? 'Loading assigned clients...'
+										: `${assignedClients.length} client${assignedClients.length === 1 ? '' : 's'} assigned to this employee.`}
+								</p>
+							</div>
+							<button className="employees-add-button" type="button" onClick={openAssignForm}>
+								Assign client
+							</button>
 						</div>
 
 						{!isLoadingDetails && assignedClients.length === 0 ? (
@@ -511,6 +788,7 @@ export default function EmployeesScreen({ employee }) {
 											<th>Company</th>
 											<th>Address</th>
 											<th>Active</th>
+											<th>Unassign</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -526,6 +804,16 @@ export default function EmployeesScreen({ employee }) {
 													<span className={client.isActive ? 'employees-status enable' : 'employees-status disable'}>
 														{client.isActive ? 'Enable' : 'Disable'}
 													</span>
+												</td>
+												<td>
+													<button
+														className="employees-unassign-button"
+														disabled={isSaving}
+														type="button"
+														onClick={() => handleUnassignClient(client)}
+													>
+														Unassign
+													</button>
 												</td>
 											</tr>
 										))}
@@ -560,7 +848,9 @@ export default function EmployeesScreen({ employee }) {
 						) : null}
 					</div>
 				) : null}
+				</div>
 				{formModal}
+				{assignModal}
 			</section>
 		);
 	}

@@ -35,6 +35,71 @@ async function getEmployee(req, res, next) {
     }
 }
 
+function readEmployeeAndClientIds(req, res) {
+    const employeeId = Number(req.params.employeeId);
+    const clientId = Number(req.params.clientId);
+    if (!employeeId) {
+        res.status(400).json({ message: 'Employee ID is required.' });
+        return null;
+    }
+    if (req.params.clientId !== undefined && !clientId) {
+        res.status(400).json({ message: 'Client ID is required.' });
+        return null;
+    }
+    return { employeeId, clientId };
+}
+
+async function listAssignableClients(req, res, next) {
+    try {
+        const ids = readEmployeeAndClientIds(req, res);
+        if (!ids) {
+            return undefined;
+        }
+
+        const data = await employeeService.listAssignableClients(ids.employeeId, {
+            page: req.query.page,
+            pageSize: req.query.pageSize,
+        });
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function assignClient(req, res, next) {
+    try {
+        const ids = readEmployeeAndClientIds(req, res);
+        if (!ids) {
+            return undefined;
+        }
+
+        const data = await employeeService.assignClient(ids.employeeId, ids.clientId);
+        return res.status(200).json({
+            message: 'Client assigned.',
+            ...data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function unassignClient(req, res, next) {
+    try {
+        const ids = readEmployeeAndClientIds(req, res);
+        if (!ids) {
+            return undefined;
+        }
+
+        const data = await employeeService.unassignClient(ids.employeeId, ids.clientId);
+        return res.status(200).json({
+            message: 'Client unassigned.',
+            ...data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 async function listCategories(req, res, next) {
     try {
         const data = await employeeService.listCategories(req.employee);
@@ -92,6 +157,9 @@ async function createEmployee(req, res, next) {
 module.exports = {
     listEmployees,
     getEmployee,
+    listAssignableClients,
+    assignClient,
+    unassignClient,
     listCategories,
     createEmployee,
     updateEmployee,

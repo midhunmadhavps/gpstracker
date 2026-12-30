@@ -29,6 +29,9 @@ router.get(
     employeeController.listCategories
 );
 router.post('/', requireSessionAction('add_employee_privilege'), employeeController.createEmployee);
+router.get('/:employeeId/clients', employeeController.listAssignableClients);
+router.post('/:employeeId/clients/:clientId', employeeController.assignClient);
+router.delete('/:employeeId/clients/:clientId', employeeController.unassignClient);
 router.get('/:employeeId', employeeController.getEmployee);
 router.patch('/:employeeId', requireSessionAction('edit_employee_privilege'), employeeController.updateEmployee);
 

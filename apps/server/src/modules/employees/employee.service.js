@@ -73,6 +73,89 @@ async function getEmployee(employeeId) {
     };
 }
 
+function toPublicAssignableClient(row, employeeId) {
+    const assignedEmployeeId = row.employee_id ? Number(row.employee_id) : null;
+    const assignedRoleKey = row.assigned_role_key || '';
+    const assignedToCurrent = assignedEmployeeId === Number(employeeId);
+    const assignedToEmployeeRole = Boolean(assignedEmployeeId) && assignedRoleKey === 'EMPLOYEE';
+
+    return {
+        clientId: Number(row.client_id),
+        clientName: row.client_name || '',
+        assignedEmployeeId,
+        assignedEmployeeName: row.assigned_employee_name || '',
+        assignedRoleKey,
+        canAssign: !assignedToCurrent && !assignedToEmployeeRole,
+    };
+}
+
+async function requireEmployeeRole(employeeId) {
+    const employee = await employeeModel.findById(employeeId);
+    if (!employee) {
+        throw httpError('Employee not found.', 404);
+    }
+    if ((employee.role_key || '') !== 'EMPLOYEE') {
+        throw httpError('Clients can only be assigned to an Employee role.', 400);
+    }
+    return employee;
+}
+
+async function listAssignableClients(employeeId, { page = 1, pageSize = 5 } = {}) {
+    await requireEmployeeRole(employeeId);
+
+    const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
+    const total = await employeeModel.countClientsForAssignment();
+    const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+    const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+    const rows = await employeeModel.listClientsForAssignment({
+        limit: safePageSize,
+        offset: (safePage - 1) * safePageSize,
+    });
+
+    return {
+        clients: rows.map((row) => toPublicAssignableClient(row, employeeId)),
+        page: safePage,
+        pageSize: safePageSize,
+        total,
+        totalPages,
+    };
+}
+
+async function assignClient(employeeId, clientId) {
+    await requireEmployeeRole(employeeId);
+
+    const client = await employeeModel.findClientAssignment(clientId);
+    if (!client) {
+        throw httpError('Client not found.', 404);
+    }
+
+    const assignedEmployeeId = client.employee_id ? Number(client.employee_id) : null;
+    if (assignedEmployeeId === Number(employeeId)) {
+        throw httpError('This client is already assigned to this employee.', 400);
+    }
+    if (assignedEmployeeId && client.assigned_role_key === 'EMPLOYEE') {
+        throw httpError('This client is already assigned to an employee.', 400);
+    }
+
+    await employeeModel.assignClient(clientId, employeeId);
+    return getEmployee(employeeId);
+}
+
+async function unassignClient(employeeId, clientId) {
+    await requireEmployeeRole(employeeId);
+
+    const client = await employeeModel.findClientAssignment(clientId);
+    if (!client) {
+        throw httpError('Client not found.', 404);
+    }
+    if (Number(client.employee_id) !== Number(employeeId)) {
+        throw httpError('This client is not assigned to this employee.', 400);
+    }
+
+    await employeeModel.unassignClient(clientId, employeeId);
+    return getEmployee(employeeId);
+}
+
 async function listCategories(actor) {
     const rows = await employeeModel.listCategories();
     return {
@@ -157,6 +240,9 @@ async function createEmployee(payload, actor) {
 module.exports = {
     listEmployees,
     getEmployee,
+    listAssignableClients,
+    assignClient,
+    unassignClient,
     listCategories,
     createEmployee,
     updateEmployee,

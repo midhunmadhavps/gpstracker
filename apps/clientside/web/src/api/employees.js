@@ -21,6 +21,26 @@ export function getEmployee(employeeId) {
 	return apiRequest(`/api/employees/${employeeId}`);
 }
 
+export function getAssignableClients(employeeId, { page = 1, pageSize = 5 } = {}) {
+	const params = new URLSearchParams({
+		page: String(page),
+		pageSize: String(pageSize),
+	});
+	return apiRequest(`/api/employees/${employeeId}/clients?${params.toString()}`);
+}
+
+export function assignClientToEmployee(employeeId, clientId) {
+	return apiRequest(`/api/employees/${employeeId}/clients/${clientId}`, {
+		method: 'POST',
+	});
+}
+
+export function unassignClientFromEmployee(employeeId, clientId) {
+	return apiRequest(`/api/employees/${employeeId}/clients/${clientId}`, {
+		method: 'DELETE',
+	});
+}
+
 export function createEmployee(payload) {
 	return apiRequest('/api/employees', {
 		method: 'POST',

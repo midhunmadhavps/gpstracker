@@ -141,6 +141,68 @@ async function listAssignedClients(employeeId) {
     return rows;
 }
 
+async function countClientsForAssignment() {
+    const [rows] = await pool.execute('SELECT COUNT(*) AS total FROM dj_clients');
+    return Number(rows[0]?.total || 0);
+}
+
+async function listClientsForAssignment({ limit = 5, offset = 0 } = {}) {
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT
+            c.client_id,
+            c.client_name,
+            c.employee_id,
+            e.name AS assigned_employee_name,
+            g.role_key AS assigned_role_key
+         FROM dj_clients c
+         LEFT JOIN dj_employee e ON e.employee_id = c.employee_id
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         ORDER BY c.client_name ASC, c.client_id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`
+    );
+    return rows;
+}
+
+async function findClientAssignment(clientId) {
+    const [rows] = await pool.execute(
+        `SELECT
+            c.client_id,
+            c.client_name,
+            c.employee_id,
+            e.name AS assigned_employee_name,
+            g.role_key AS assigned_role_key
+         FROM dj_clients c
+         LEFT JOIN dj_employee e ON e.employee_id = c.employee_id
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         WHERE c.client_id = ?
+         LIMIT 1`,
+        [clientId]
+    );
+    return rows[0] || null;
+}
+
+async function assignClient(clientId, employeeId) {
+    await pool.execute(
+        `UPDATE dj_clients
+         SET employee_id = ?
+         WHERE client_id = ?`,
+        [employeeId, clientId]
+    );
+}
+
+async function unassignClient(clientId, employeeId) {
+    const [result] = await pool.execute(
+        `UPDATE dj_clients
+         SET employee_id = NULL
+         WHERE client_id = ?
+           AND employee_id = ?`,
+        [clientId, employeeId]
+    );
+    return result.affectedRows;
+}
+
 async function createEmployee({ name, email, phone, address, dob, categoryId, passwordHash }) {
     const [result] = await pool.execute(
         `INSERT INTO dj_employee
@@ -159,6 +221,11 @@ module.exports = {
     findByEmail,
     findById,
     listAssignedClients,
+    countClientsForAssignment,
+    listClientsForAssignment,
+    findClientAssignment,
+    assignClient,
+    unassignClient,
     createEmployee,
     updateEmployee,
 };
