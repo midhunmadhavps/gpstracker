@@ -7,13 +7,46 @@
 }
 
 .admin-sidebar {
+	position: sticky;
+	top: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 24px;
-	padding: 24px 16px;
+	height: 100vh;
+	padding: 32px 20px 30px;
+	overflow: hidden;
 	background: #1d4ed8;
 	color: #ffffff;
-	animation: slide-in 280ms ease;
+}
+
+.admin-sidebar::before,
+.admin-sidebar::after {
+	content: "";
+	position: absolute;
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+.admin-sidebar::before {
+	top: 86px;
+	right: -92px;
+	width: 196px;
+	height: 196px;
+	background: #2563eb;
+}
+
+.admin-sidebar::after {
+	left: -108px;
+	bottom: -86px;
+	width: 286px;
+	height: 286px;
+	background: #1e40af;
+}
+
+.admin-brand,
+.admin-nav,
+.admin-signout {
+	position: relative;
+	z-index: 1;
 }
 
 .admin-brand {
@@ -25,59 +58,87 @@
 
 .admin-brand-mark {
 	display: grid;
-	width: 40px;
-	height: 40px;
+	width: 48px;
+	height: 48px;
 	place-items: center;
-	border-radius: 12px;
+	border-radius: 14px;
 	background: #ffffff;
 	color: #1d4ed8;
+	font-size: 16px;
 	font-weight: 800;
+}
+
+.admin-brand strong {
+	display: block;
+	font-size: 16px;
+	letter-spacing: 0.02em;
 }
 
 .admin-brand span,
 .admin-user span {
 	display: block;
-	color: #dbeafe;
 	font-size: 12px;
+}
+
+.admin-brand span {
+	margin-top: 2px;
+	color: #c7d4fb;
+}
+
+.admin-user span {
+	color: #dbeafe;
 }
 
 .admin-nav {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
+	margin-top: 40px;
 }
 
 .admin-nav-item {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 14px;
 	width: 100%;
-	padding: 12px 14px;
+	min-height: 46px;
+	padding: 0 12px;
 	border: 0;
-	border-radius: 10px;
+	border-radius: 12px;
 	background: transparent;
-	color: #ffffff;
+	color: #b0c1f1;
+	font-size: 15px;
+	font-weight: 500;
 	text-align: left;
-	transition: background-color 160ms ease, transform 160ms ease;
 }
 
-.admin-nav-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: rgb(255 255 255 / 45%);
-	transition: transform 160ms ease, background-color 160ms ease;
+.admin-nav-icon {
+	width: 22px;
+	height: 22px;
+	flex: 0 0 auto;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 .admin-nav-item:hover,
 .admin-nav-item.active {
-	background: rgb(255 255 255 / 16%);
-	transform: translateX(4px);
+	color: #ffffff;
 }
 
-.admin-nav-item.active .admin-nav-dot {
-	background: #ffffff;
-	transform: scale(1.2);
+.admin-nav-item.active {
+	font-weight: 600;
+}
+
+.admin-signout {
+	margin-top: auto;
+	color: #b0c1f1;
+}
+
+.admin-signout:disabled {
+	cursor: wait;
+	opacity: 0.75;
 }
 
 .admin-main {
@@ -124,21 +185,6 @@
 	color: #64748b;
 }
 
-.admin-logout {
-	height: 40px;
-	padding: 0 16px;
-	border: 0;
-	border-radius: 10px;
-	background: #1d4ed8;
-	color: #ffffff;
-	font-weight: 600;
-	transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-
-.admin-logout:hover {
-	transform: translateY(-1px);
-}
-
 .admin-content {
 	padding: 16px 28px 32px;
 	animation: fade-up 240ms ease;
@@ -180,11 +226,6 @@
 	color: #b45309;
 }
 
-@keyframes slide-in {
-	from { transform: translateX(-12px); opacity: 0; }
-	to { transform: translateX(0); opacity: 1; }
-}
-
 @keyframes fade-up {
 	from { transform: translateY(8px); opacity: 0; }
 	to { transform: translateY(0); opacity: 1; }
@@ -196,12 +237,17 @@
 	}
 
 	.admin-sidebar {
-		padding-bottom: 12px;
+		position: relative;
+		height: auto;
+		padding-bottom: 18px;
 	}
 
 	.admin-nav {
-		flex-direction: row;
-		overflow-x: auto;
+		margin-top: 20px;
+	}
+
+	.admin-signout {
+		margin-top: 12px;
 	}
 
 	.admin-header,

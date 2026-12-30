@@ -12,10 +12,110 @@ import PlaceholderScreen from './PlaceholderScreen.jsx';
 import { usePopup } from '../popup/index.js';
 import './AdminShell.css';
 
+const SIDEBAR_ORDER = ['dashboard', 'tracking', 'employees', 'customers', 'clients', 'assignments', 'reports', 'privileges'];
+
+function sidebarRank(screen) {
+	const keys = [screen.screenKey, screen.pageKey, screen.userLevel].filter(Boolean);
+	const index = SIDEBAR_ORDER.findIndex((key) => keys.includes(key));
+	return index === -1 ? SIDEBAR_ORDER.length : index;
+}
+
+function SidebarIcon({ name }) {
+	const common = {
+		'aria-hidden': true,
+		className: 'admin-nav-icon',
+		fill: 'none',
+		viewBox: '0 0 24 24',
+	};
+
+	if (name === 'dashboard') {
+		return (
+			<svg {...common}>
+				<rect x="3.5" y="3.5" width="7" height="7" rx="1.4" />
+				<rect x="13.5" y="3.5" width="7" height="7" rx="1.4" />
+				<rect x="3.5" y="13.5" width="7" height="7" rx="1.4" />
+				<rect x="13.5" y="13.5" width="7" height="7" rx="1.4" />
+			</svg>
+		);
+	}
+
+	if (name === 'tracking') {
+		return (
+			<svg {...common}>
+				<path d="M12 21s6.5-5.2 6.5-10.2A6.5 6.5 0 0 0 5.5 10.8C5.5 15.8 12 21 12 21Z" />
+				<circle cx="12" cy="10.6" r="2.1" />
+			</svg>
+		);
+	}
+
+	if (name === 'employees') {
+		return (
+			<svg {...common}>
+				<rect x="5" y="3.5" width="14" height="17" rx="2" />
+				<circle cx="12" cy="10" r="2.3" />
+				<path d="M8.2 16.4c.8-1.7 2.1-2.5 3.8-2.5s3 .8 3.8 2.5" />
+			</svg>
+		);
+	}
+
+	if (name === 'clients' || name === 'customers') {
+		return (
+			<svg {...common}>
+				<circle cx="9" cy="8.2" r="2.4" />
+				<path d="M4.6 17.2c.7-2.3 2.3-3.5 4.4-3.5s3.7 1.2 4.4 3.5" />
+				<circle cx="16.2" cy="8.8" r="2" />
+				<path d="M15.2 13.8c1.7.2 3 1.3 3.6 3.2" />
+			</svg>
+		);
+	}
+
+	if (name === 'assignments') {
+		return (
+			<svg {...common}>
+				<path d="M6 4.5v15" />
+				<path d="M6 5.2h10.2l-2.1 3.3 2.1 3.3H6" />
+			</svg>
+		);
+	}
+
+	if (name === 'reports') {
+		return (
+			<svg {...common}>
+				<rect x="4" y="5.5" width="16" height="14" rx="2" />
+				<path d="M8 3.8v3.2M16 3.8v3.2M4 10h16" />
+			</svg>
+		);
+	}
+
+	if (name === 'privileges') {
+		return (
+			<svg {...common}>
+				<path d="M12 3.6 19 6.4v5.3c0 4.2-2.8 7.2-7 8.7-4.2-1.5-7-4.5-7-8.7V6.4L12 3.6Z" />
+			</svg>
+		);
+	}
+
+	if (name === 'signout') {
+		return (
+			<svg {...common}>
+				<path d="M10 5.5H6.8A1.8 1.8 0 0 0 5 7.3v9.4A1.8 1.8 0 0 0 6.8 18.5H10" />
+				<path d="M10 12h9" />
+				<path d="M16.2 8.8 19.5 12l-3.3 3.2" />
+			</svg>
+		);
+	}
+
+	return (
+		<svg {...common}>
+			<circle cx="12" cy="12" r="7.5" />
+		</svg>
+	);
+}
+
 export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 	const { showError } = usePopup();
 	const [currentEmployee, setCurrentEmployee] = useState(employee);
-	const screens = getPrivilegedScreens(currentEmployee);
+	const screens = getPrivilegedScreens(currentEmployee).slice().sort((left, right) => sidebarRank(left) - sidebarRank(right));
 	const [activeKey, setActiveKey] = useState(screens[0]?.screenKey || '');
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -82,11 +182,15 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 							type="button"
 							onClick={() => setActiveKey(screen.screenKey)}
 						>
-							<span className="admin-nav-dot" />
+							<SidebarIcon name={screen.screenKey} />
 							{screen.screenName}
 						</button>
 					))}
 				</nav>
+				<button className="admin-nav-item admin-signout" type="button" disabled={isSubmitting} onClick={handleLogout}>
+					<SidebarIcon name="signout" />
+					{isSubmitting ? 'Signing out...' : 'Sign out'}
+				</button>
 			</aside>
 
 			<div className="admin-main">
@@ -100,9 +204,6 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 							<strong>{currentEmployee?.name || 'User'}</strong>
 							<span>{currentEmployee?.email}</span>
 						</div>
-						<button className="admin-logout" type="button" disabled={isSubmitting} onClick={handleLogout}>
-							{isSubmitting ? 'Signing out...' : 'Sign out'}
-						</button>
 					</div>
 				</header>
 

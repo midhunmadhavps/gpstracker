@@ -163,6 +163,11 @@
 	gap: 12px;
 }
 
+.employees-detail-actions {
+	display: flex;
+	justify-content: flex-end;
+}
+
 .employees-tabs {
 	display: flex;
 	align-items: stretch;
@@ -443,6 +448,14 @@
 	.employees-pager {
 		flex-direction: column;
 		align-items: stretch;
+	}
+
+	.employees-detail-actions {
+		justify-content: stretch;
+	}
+
+	.employees-detail-actions .employees-add-button {
+		width: 100%;
 	}
 
 	.employees-search {

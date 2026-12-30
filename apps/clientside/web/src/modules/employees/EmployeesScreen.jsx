@@ -700,11 +700,6 @@ export default function EmployeesScreen({ employee }) {
 						<p>{viewEmployee.isActive ? 'Active employee' : 'Disabled employee'}</p>
 					</div>
 					<div className="employees-header-actions">
-						{canEditEmployee ? (
-							<button className="employees-add-button" type="button" onClick={() => openEditForm(viewEmployee)}>
-								Edit
-							</button>
-						) : null}
 						<button className="employees-cancel-button" type="button" onClick={closeEmployeeDetails}>
 							Back
 						</button>
@@ -738,6 +733,14 @@ export default function EmployeesScreen({ employee }) {
 				</div>
 
 				{detailsTab === 'details' || viewEmployee.roleKey !== 'EMPLOYEE' ? (
+				<>
+				{canEditEmployee ? (
+					<div className="employees-detail-actions">
+						<button className="employees-add-button" type="button" onClick={() => openEditForm(viewEmployee)}>
+							Edit
+						</button>
+					</div>
+				) : null}
 				<dl className="employees-details">
 					{details.map((item) => (
 						<div key={item.label}>
@@ -754,6 +757,7 @@ export default function EmployeesScreen({ employee }) {
 						</dd>
 					</div>
 				</dl>
+				</>
 				) : null}
 
 				{viewEmployee.roleKey === 'EMPLOYEE' && detailsTab === 'assigned' ? (
