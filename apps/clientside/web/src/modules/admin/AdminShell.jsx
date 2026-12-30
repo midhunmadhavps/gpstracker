@@ -8,11 +8,12 @@ import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
 import EmployeesScreen from '../employees/EmployeesScreen.jsx';
 import ClientsScreen from '../clients/ClientsScreen.jsx';
 import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
+import ConfigurationsScreen from '../emailConfigurations/ConfigurationsScreen.jsx';
 import PlaceholderScreen from './PlaceholderScreen.jsx';
 import { usePopup } from '../popup/index.js';
 import './AdminShell.css';
 
-const SIDEBAR_ORDER = ['dashboard', 'tracking', 'employees', 'customers', 'clients', 'assignments', 'reports', 'privileges'];
+const SIDEBAR_ORDER = ['dashboard', 'tracking', 'employees', 'customers', 'clients', 'assignments', 'reports', 'privileges', 'configurations'];
 
 function sidebarRank(screen) {
 	const keys = [screen.screenKey, screen.pageKey, screen.userLevel].filter(Boolean);
@@ -91,6 +92,15 @@ function SidebarIcon({ name }) {
 		return (
 			<svg {...common}>
 				<path d="M12 3.6 19 6.4v5.3c0 4.2-2.8 7.2-7 8.7-4.2-1.5-7-4.5-7-8.7V6.4L12 3.6Z" />
+			</svg>
+		);
+	}
+
+	if (name === 'configurations') {
+		return (
+			<svg {...common}>
+				<circle cx="12" cy="12" r="3" />
+				<path d="M12 3.8v2.1M12 18.1v2.1M4.9 7.1l1.5 1.5M17.6 15.4l1.5 1.5M3.8 12h2.1M18.1 12h2.1M4.9 16.9l1.5-1.5M17.6 8.6l1.5-1.5" />
 			</svg>
 		);
 	}
@@ -196,11 +206,11 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 			<div className="admin-main">
 				<header className="admin-header">
 					<div>
-						<p className="admin-kicker">{currentEmployee?.categoryName || 'Admin'}</p>
 						<h1>{activeScreen?.screenName || 'No screens assigned'}</h1>
 					</div>
 					<div className="admin-header-actions">
 						<div className="admin-user">
+							<p className="admin-kicker">{currentEmployee?.categoryName || 'Admin'}</p>
 							<strong>{currentEmployee?.name || 'User'}</strong>
 							<span>{currentEmployee?.email}</span>
 						</div>
@@ -217,6 +227,8 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 						<LiveTrackingScreen />
 					) : activeScreen.screenKey === 'privileges' && hasScreen(currentEmployee, 'privileges') ? (
 						<PrivilegesScreen />
+					) : activeScreen.screenKey === 'configurations' && hasScreen(currentEmployee, 'configurations') ? (
+						<ConfigurationsScreen />
 					) : activeScreen.screenKey === 'employees' && hasScreen(currentEmployee, 'employees') ? (
 						<EmployeesScreen employee={currentEmployee} />
 					) : (activeScreen.screenKey === 'customers' || activeScreen.screenKey === 'clients') && (hasScreen(currentEmployee, 'customers') || hasScreen(currentEmployee, 'clients') || hasScreen(currentEmployee, 'client_privilege')) ? (

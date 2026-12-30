@@ -224,6 +224,7 @@ async function migratePrivilegeSchema(connection) {
         ['edit_employee_privilege', 'Edit Employee'],
         ['client_add_privilage', 'Add Client'],
         ['client_edit_privilage', 'Edit Client'],
+        ['configuration_privilage', 'Configurations'],
     ];
 
     for (const [actionCode, actionName] of actionNames) {
@@ -263,11 +264,19 @@ async function migratePrivilegeSchema(connection) {
     }
 
     await connection.query(
+        `INSERT INTO dj_privileged_action (action_code, action_name, user_level)
+         VALUES ('configuration_privilage', 'Configurations', 'configurations')
+         ON DUPLICATE KEY UPDATE
+            action_name = VALUES(action_name),
+            user_level = VALUES(user_level)`
+    );
+
+    await connection.query(
         `INSERT INTO dj_privileged_employee_group (action_id, customer_group_id, customer_group)
          SELECT pa.id, g.id, g.group_name
          FROM dj_privileged_action pa
          INNER JOIN dj_employee_group g ON g.group_name = 'IT wing'
-         WHERE pa.action_code IN ('client_add_privilage', 'client_edit_privilage')
+         WHERE pa.action_code IN ('client_add_privilage', 'client_edit_privilage', 'configuration_privilage')
          ON DUPLICATE KEY UPDATE customer_group = VALUES(customer_group)`
     );
 

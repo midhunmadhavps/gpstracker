@@ -176,6 +176,24 @@ const tableStatements = [
             ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
+    // 7. Email SMTP configuration
+    `CREATE TABLE IF NOT EXISTS dj_emailConfigurations (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        smtp_host VARCHAR(255) NOT NULL,
+        smtp_port INT NOT NULL,
+        smtp_username VARCHAR(255) NOT NULL,
+        smtp_password TEXT NOT NULL,
+        encryption ENUM('none', 'ssl', 'tls') DEFAULT 'tls',
+        smtp_auth TINYINT(1) DEFAULT 1,
+        from_email VARCHAR(255) NOT NULL,
+        from_name VARCHAR(255),
+        reply_to VARCHAR(255),
+        timeout INT DEFAULT 30,
+        is_active TINYINT(1) DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
 ];
 
 module.exports = {
