@@ -9,21 +9,39 @@ async function listActions() {
     return rows;
 }
 
-async function countActions() {
+function actionNameSearch(search) {
+    if (!search) {
+        return { sql: '', params: [] };
+    }
+
+    return {
+        sql: 'WHERE action_name LIKE ?',
+        params: [`%${search}%`],
+    };
+}
+
+async function countActions(search = '') {
+    const filter = actionNameSearch(search);
     const [rows] = await pool.execute(
-        'SELECT COUNT(*) AS total FROM dj_privileged_action'
+        `SELECT COUNT(*) AS total
+         FROM dj_privileged_action
+         ${filter.sql}`,
+        filter.params
     );
     return Number(rows[0]?.total || 0);
 }
 
-async function listActionNames({ limit = 5, offset = 0 } = {}) {
+async function listActionNames({ search = '', limit = 5, offset = 0 } = {}) {
+    const filter = actionNameSearch(search);
     const safeLimit = Math.max(1, Number(limit) || 5);
     const safeOffset = Math.max(0, Number(offset) || 0);
     const [rows] = await pool.query(
         `SELECT id, action_code, action_name, user_level
          FROM dj_privileged_action
+         ${filter.sql}
          ORDER BY id ASC
-         LIMIT ${safeLimit} OFFSET ${safeOffset}`
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+        filter.params
     );
     return rows;
 }
@@ -50,20 +68,25 @@ async function findActionByCode(actionCode) {
     return rows[0] || null;
 }
 
-async function listEmployeesForGrant() {
+async function listGroupsForGrant() {
     const [rows] = await pool.execute(
-        `SELECT
-            e.employee_id,
-            e.name,
-            e.email,
-            g.id AS group_id,
-            g.group_name
-         FROM dj_employee e
-         INNER JOIN dj_employee_group g ON g.id = e.category_id
-         WHERE e.is_active = TRUE
-         ORDER BY e.name ASC, e.employee_id ASC`
+        `SELECT id, group_name, is_super_admin
+         FROM dj_employee_group
+         WHERE is_active = TRUE
+         ORDER BY group_name ASC, id ASC`
     );
     return rows;
+}
+
+async function findGroupForGrant(groupId) {
+    const [rows] = await pool.execute(
+        `SELECT id, group_name, is_active, is_super_admin
+         FROM dj_employee_group
+         WHERE id = ?
+         LIMIT 1`,
+        [groupId]
+    );
+    return rows[0] || null;
 }
 
 async function findEmployeeForGrant(employeeId) {
@@ -231,7 +254,8 @@ module.exports = {
     listActionNames,
     findActionById,
     findActionByCode,
-    listEmployeesForGrant,
+    listGroupsForGrant,
+    findGroupForGrant,
     findEmployeeForGrant,
     createAction,
     deleteActionAndGroupGrants,

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-	assignPrivilegeToEmployees,
+	assignPrivilegeToGroups,
 	createPrivilegeAction,
 	deletePrivilegeAction,
 	deletePrivilegeEmployeeGrant,
 	getPrivilegeAction,
 	getPrivilegeActions,
-	getPrivilegeEmployees,
+	getPrivilegeGroups,
 } from '../../api/privileges.js';
 import { usePopup } from '../popup/index.js';
 import './PrivilegesScreen.css';
@@ -22,6 +22,7 @@ export default function PrivilegesScreen() {
 	const { showSuccess, showError, showConfirm } = usePopup();
 	const [actions, setActions] = useState([]);
 	const [page, setPage] = useState(1);
+	const [query, setQuery] = useState('');
 	const [total, setTotal] = useState(0);
 	const [totalPages, setTotalPages] = useState(1);
 	const [isLoading, setIsLoading] = useState(true);
@@ -37,38 +38,41 @@ export default function PrivilegesScreen() {
 	const [isViewLoading, setIsViewLoading] = useState(false);
 	const [viewReloadKey, setViewReloadKey] = useState(0);
 	const [showAssignForm, setShowAssignForm] = useState(false);
-	const [assignEmployees, setAssignEmployees] = useState([]);
-	const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
+	const [assignGroups, setAssignGroups] = useState([]);
+	const [selectedGroupIds, setSelectedGroupIds] = useState([]);
 
 	useEffect(() => {
 		let isMounted = true;
-		setIsLoading(true);
+		const timer = setTimeout(() => {
+			setIsLoading(true);
 
-		getPrivilegeActions({ page, pageSize: PAGE_SIZE })
-			.then((data) => {
-				if (!isMounted) {
-					return;
-				}
-				setActions(data.actions || []);
-				setTotal(data.total || 0);
-				setTotalPages(data.totalPages || 1);
-				setPage(data.page || page);
-			})
-			.catch((error) => {
-				if (isMounted) {
-					showError(error.message || 'Unable to load privileges.');
-				}
-			})
-			.finally(() => {
-				if (isMounted) {
-					setIsLoading(false);
-				}
-			});
+			getPrivilegeActions({ page, pageSize: PAGE_SIZE, search: query.trim() })
+				.then((data) => {
+					if (!isMounted) {
+						return;
+					}
+					setActions(data.actions || []);
+					setTotal(data.total || 0);
+					setTotalPages(data.totalPages || 1);
+					setPage(data.page || page);
+				})
+				.catch((error) => {
+					if (isMounted) {
+						showError(error.message || 'Unable to load privileges.');
+					}
+				})
+				.finally(() => {
+					if (isMounted) {
+						setIsLoading(false);
+					}
+				});
+		}, query ? 250 : 0);
 
 		return () => {
 			isMounted = false;
+			clearTimeout(timer);
 		};
-	}, [page, reloadKey, showError]);
+	}, [page, query, reloadKey, showError]);
 
 	const pageLabel = useMemo(() => {
 		if (!total) {
@@ -128,6 +132,11 @@ export default function PrivilegesScreen() {
 			isMounted = false;
 		};
 	}, [viewAction?.actionId, viewPage, viewReloadKey, showError]);
+
+	function updateQuery(value) {
+		setQuery(value);
+		setPage(1);
+	}
 
 	function openForm() {
 		setForm(emptyForm);
@@ -189,18 +198,18 @@ export default function PrivilegesScreen() {
 		setViewTotalPages(1);
 		setIsViewLoading(false);
 		setShowAssignForm(false);
-		setAssignEmployees([]);
-		setSelectedEmployeeIds([]);
+		setAssignGroups([]);
+		setSelectedGroupIds([]);
 	}
 
 	async function openAssignForm() {
 		try {
-			const data = await getPrivilegeEmployees();
-			setAssignEmployees(data.employees || []);
-			setSelectedEmployeeIds([]);
+			const data = await getPrivilegeGroups();
+			setAssignGroups(data.groups || []);
+			setSelectedGroupIds([]);
 			setShowAssignForm(true);
 		} catch (error) {
-			showError(error.message || 'Unable to load employees.');
+			showError(error.message || 'Unable to load groups.');
 		}
 	}
 
@@ -209,30 +218,30 @@ export default function PrivilegesScreen() {
 			return;
 		}
 		setShowAssignForm(false);
-		setSelectedEmployeeIds([]);
+		setSelectedGroupIds([]);
 	}
 
-	function updateSelectedEmployees(event) {
+	function updateSelectedGroups(event) {
 		const nextIds = Array.from(event.target.selectedOptions).map((option) => option.value);
-		setSelectedEmployeeIds(nextIds);
+		setSelectedGroupIds(nextIds);
 	}
 
 	async function handleAssign(event) {
 		event.preventDefault();
 
-		if (!selectedEmployeeIds.length) {
-			showError('Select at least one employee.');
+		if (!selectedGroupIds.length) {
+			showError('Select at least one group.');
 			return;
 		}
 
 		setIsSaving(true);
 		try {
-			await assignPrivilegeToEmployees(
+			await assignPrivilegeToGroups(
 				viewAction.actionId,
-				selectedEmployeeIds.map((employeeId) => Number(employeeId)),
+				selectedGroupIds.map((groupId) => Number(groupId)),
 			);
 			setShowAssignForm(false);
-			setSelectedEmployeeIds([]);
+			setSelectedGroupIds([]);
 			setViewPage(1);
 			setViewReloadKey((current) => current + 1);
 			showSuccess('Privilege assigned.');
@@ -403,16 +412,16 @@ export default function PrivilegesScreen() {
 							<form className="privileges-form" onSubmit={handleAssign}>
 								<p className="privileges-assign-name">{viewAction.actionName || 'Privilege'}</p>
 								<label>
-									Employees
+									Group name
 									<select
 										multiple
-										size={Math.min(8, Math.max(4, assignEmployees.length))}
-										value={selectedEmployeeIds}
-										onChange={updateSelectedEmployees}
+										size={Math.min(8, Math.max(4, assignGroups.length))}
+										value={selectedGroupIds}
+										onChange={updateSelectedGroups}
 									>
-										{assignEmployees.map((employee) => (
-											<option key={employee.employeeId} value={employee.employeeId}>
-												{employee.name} — {employee.groupName}
+										{assignGroups.map((group) => (
+											<option key={group.groupId} value={group.groupId}>
+												{group.groupName}
 											</option>
 										))}
 									</select>
@@ -441,6 +450,13 @@ export default function PrivilegesScreen() {
 					<p>{total} privilege{total === 1 ? '' : 's'} in the catalog.</p>
 				</div>
 				<div className="privileges-header-actions">
+					<input
+						className="privileges-search"
+						placeholder="Search privilege name"
+						type="search"
+						value={query}
+						onChange={(event) => updateQuery(event.target.value)}
+					/>
 					<button className="privileges-add-button" type="button" onClick={openForm}>
 						Add Privileges
 					</button>
@@ -450,7 +466,7 @@ export default function PrivilegesScreen() {
 			{isLoading ? <p className="privileges-empty">Loading privileges...</p> : null}
 
 			{!isLoading && actions.length === 0 ? (
-				<p className="privileges-empty">No privilege actions found.</p>
+				<p className="privileges-empty">{query ? 'No privileges match this search.' : 'No privilege actions found.'}</p>
 			) : null}
 
 			{!isLoading && actions.length > 0 ? (

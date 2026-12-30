@@ -1,16 +1,20 @@
 import { apiRequest } from './client.js';
 
-export function getPrivilegeActions({ page = 1, pageSize = 5 } = {}) {
+export function getPrivilegeActions({ page = 1, pageSize = 5, search = '' } = {}) {
 	const params = new URLSearchParams({
 		page: String(page),
 		pageSize: String(pageSize),
 	});
 
+	if (search) {
+		params.set('search', search);
+	}
+
 	return apiRequest(`/api/privileges?${params.toString()}`);
 }
 
-export function getPrivilegeEmployees() {
-	return apiRequest('/api/privileges/employees');
+export function getPrivilegeGroups() {
+	return apiRequest('/api/privileges/groups');
 }
 
 export function getPrivilegeAction(actionId, { page = 1, pageSize = 5 } = {}) {
@@ -22,10 +26,10 @@ export function getPrivilegeAction(actionId, { page = 1, pageSize = 5 } = {}) {
 	return apiRequest(`/api/privileges/${actionId}?${params.toString()}`);
 }
 
-export function assignPrivilegeToEmployees(actionId, employeeIds) {
+export function assignPrivilegeToGroups(actionId, groupIds) {
 	return apiRequest(`/api/privileges/${actionId}/assign`, {
 		method: 'POST',
-		body: JSON.stringify({ employeeIds }),
+		body: JSON.stringify({ groupIds }),
 	});
 }
 

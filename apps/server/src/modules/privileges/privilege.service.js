@@ -85,12 +85,14 @@ async function getAccessForEmployee(employeeId) {
     };
 }
 
-async function listPrivilegeActions({ page = 1, pageSize = 5 } = {}) {
+async function listPrivilegeActions({ page = 1, pageSize = 5, search = '' } = {}) {
     const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
-    const total = await privilegeModel.countActions();
+    const safeSearch = String(search || '').trim();
+    const total = await privilegeModel.countActions(safeSearch);
     const totalPages = Math.max(1, Math.ceil(total / safePageSize));
     const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
     const rows = await privilegeModel.listActionNames({
+        search: safeSearch,
         limit: safePageSize,
         offset: (safePage - 1) * safePageSize,
     });
@@ -115,15 +117,13 @@ function httpError(message, statusCode) {
     return error;
 }
 
-async function listEmployeesForGrant() {
-    const rows = await privilegeModel.listEmployeesForGrant();
+async function listGroupsForGrant() {
+    const rows = await privilegeModel.listGroupsForGrant();
     return {
-        employees: rows.map((row) => ({
-            employeeId: Number(row.employee_id),
-            name: row.name || row.email,
-            email: row.email,
-            groupId: Number(row.group_id),
+        groups: rows.map((row) => ({
+            groupId: Number(row.id),
             groupName: row.group_name,
+            isSuperAdmin: Boolean(row.is_super_admin),
         })),
     };
 }
@@ -182,32 +182,24 @@ async function getPrivilegeActionDetail(actionId, { page = 1, pageSize = 5 } = {
     };
 }
 
-async function assignPrivilegeToEmployees(actionId, employeeIds) {
+async function assignPrivilegeToGroups(actionId, groupIds) {
     const action = await privilegeModel.findActionById(actionId);
     if (!action) {
         throw httpError('Privilege not found.', 404);
     }
 
     const grantedGroups = [];
-    const seenGroups = new Set();
 
-    for (const employeeId of employeeIds) {
-        const employee = await privilegeModel.findEmployeeForGrant(employeeId);
-        if (!employee || employee.is_active === 0 || employee.is_active === false) {
-            throw httpError('Select active employees.', 400);
-        }
-        if (!employee.group_id) {
-            throw httpError('A selected employee has no category.', 400);
-        }
-        if (seenGroups.has(Number(employee.group_id))) {
-            continue;
+    for (const groupId of groupIds) {
+        const group = await privilegeModel.findGroupForGrant(groupId);
+        if (!group || group.is_active === 0 || group.is_active === false) {
+            throw httpError('Select active groups.', 400);
         }
 
-        seenGroups.add(Number(employee.group_id));
-        await privilegeModel.createGroupGrant(actionId, employee.group_id, employee.group_name);
+        await privilegeModel.createGroupGrant(actionId, group.id, group.group_name);
         grantedGroups.push({
-            groupId: Number(employee.group_id),
-            groupName: employee.group_name,
+            groupId: Number(group.id),
+            groupName: group.group_name,
         });
     }
 
@@ -270,10 +262,10 @@ module.exports = {
     sessionHasScreen,
     getAccessForEmployee,
     listPrivilegeActions,
-    listEmployeesForGrant,
+    listGroupsForGrant,
     createPrivilegeAction,
     getPrivilegeActionDetail,
-    assignPrivilegeToEmployees,
+    assignPrivilegeToGroups,
     deletePrivilegeEmployeeGrant,
     deletePrivilegeAction,
 };

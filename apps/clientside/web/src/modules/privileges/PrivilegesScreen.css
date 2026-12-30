@@ -27,6 +27,22 @@
 	gap: 10px;
 }
 
+.privileges-search {
+	width: min(320px, 100%);
+	min-width: 220px;
+	height: 42px;
+	padding: 0 12px;
+	border: 1px solid #94a3b8;
+	border-radius: 10px;
+	background: #ffffff;
+}
+
+.privileges-search:focus-visible {
+	border-color: #1d4ed8;
+	outline: none;
+	box-shadow: 0 0 0 3px rgb(29 78 216 / 16%);
+}
+
 .privileges-add-button,
 .privileges-delete-button,
 .privileges-page-button,
@@ -222,5 +238,10 @@
 	.privileges-pager {
 		flex-direction: column;
 		align-items: stretch;
+	}
+
+	.privileges-search {
+		width: 100%;
+		min-width: 0;
 	}
 }

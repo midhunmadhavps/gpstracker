@@ -13,6 +13,7 @@ async function listPrivilegeActions(req, res, next) {
         const data = await privilegeService.listPrivilegeActions({
             page: req.query.page,
             pageSize: req.query.pageSize,
+            search: typeof req.query.search === 'string' ? req.query.search.trim() : '',
         });
         return res.status(200).json(data);
     } catch (error) {
@@ -20,9 +21,9 @@ async function listPrivilegeActions(req, res, next) {
     }
 }
 
-async function listEmployeesForGrant(req, res, next) {
+async function listGroupsForGrant(req, res, next) {
     try {
-        const data = await privilegeService.listEmployeesForGrant();
+        const data = await privilegeService.listGroupsForGrant();
         return res.status(200).json(data);
     } catch (error) {
         return sendError(res, error, next);
@@ -66,7 +67,7 @@ async function getPrivilegeActionDetail(req, res, next) {
     }
 }
 
-async function assignPrivilegeToEmployees(req, res, next) {
+async function assignPrivilegeToGroups(req, res, next) {
     try {
         const actionId = Number(req.params.actionId);
         if (!actionId) {
@@ -81,7 +82,7 @@ async function assignPrivilegeToEmployees(req, res, next) {
             });
         }
 
-        const data = await privilegeService.assignPrivilegeToEmployees(actionId, validation.value.employeeIds);
+        const data = await privilegeService.assignPrivilegeToGroups(actionId, validation.value.groupIds);
         return res.status(200).json({
             message: 'Privilege assigned.',
             grant: data,
@@ -128,10 +129,10 @@ async function deletePrivilegeAction(req, res, next) {
 
 module.exports = {
     listPrivilegeActions,
-    listEmployeesForGrant,
+    listGroupsForGrant,
     createPrivilegeAction,
     getPrivilegeActionDetail,
-    assignPrivilegeToEmployees,
+    assignPrivilegeToGroups,
     deletePrivilegeEmployeeGrant,
     deletePrivilegeAction,
 };

@@ -23,10 +23,10 @@ router.use(authenticateToken);
 router.use(requireScreen('privileges'));
 
 router.get('/', privilegeController.listPrivilegeActions);
-router.get('/employees', privilegeController.listEmployeesForGrant);
+router.get('/groups', privilegeController.listGroupsForGrant);
 router.get('/:actionId', privilegeController.getPrivilegeActionDetail);
 router.post('/', privilegeController.createPrivilegeAction);
-router.post('/:actionId/assign', privilegeController.assignPrivilegeToEmployees);
+router.post('/:actionId/assign', privilegeController.assignPrivilegeToGroups);
 router.delete('/:actionId/employees/:employeeId', privilegeController.deletePrivilegeEmployeeGrant);
 router.delete('/:actionId', privilegeController.deletePrivilegeAction);
 

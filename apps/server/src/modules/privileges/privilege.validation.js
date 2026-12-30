@@ -26,19 +26,19 @@ function validatePrivilegePayload(body = {}) {
 }
 
 function validateAssignPrivilegePayload(body = {}) {
-    const rawIds = Array.isArray(body.employeeIds) ? body.employeeIds : [];
-    const employeeIds = [...new Set(rawIds.map((value) => Number(value)).filter((value) => value > 0))];
+    const rawIds = Array.isArray(body.groupIds) ? body.groupIds : [];
+    const groupIds = [...new Set(rawIds.map((value) => Number(value)).filter((value) => value > 0))];
     const errors = [];
 
-    if (!employeeIds.length) {
-        errors.push('Select at least one employee.');
+    if (!groupIds.length) {
+        errors.push('Select at least one group.');
     }
 
     return {
         isValid: errors.length === 0,
         errors,
         value: {
-            employeeIds,
+            groupIds,
         },
     };
 }
