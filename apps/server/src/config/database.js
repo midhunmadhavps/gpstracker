@@ -52,6 +52,8 @@ async function initializeDatabase() {
     const connection = await pool.getConnection();
 
     try {
+        await migrateEmailConfigurationTableName(connection);
+
         for (const statement of tableStatements) {
             await connection.query(statement);
         }
@@ -85,10 +87,75 @@ async function tableExists(connection, tableName) {
     const [rows] = await connection.query(
         `SELECT COUNT(*) AS total
          FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
+         WHERE TABLE_SCHEMA = ? AND LOWER(TABLE_NAME) = LOWER(?)`,
         [process.env.MYSQL_DATABASE, tableName]
     );
     return rows[0].total > 0;
+}
+
+async function migrateEmailConfigurationTableName(connection) {
+    const oldTableExists = await tableExists(connection, 'dj_emailConfigurations');
+    const newTableExists = await tableExists(connection, 'dj_email_configurations');
+
+    if (!oldTableExists) {
+        return;
+    }
+
+    if (!newTableExists) {
+        await connection.query(
+            'RENAME TABLE dj_emailConfigurations TO dj_email_configurations'
+        );
+        return;
+    }
+
+    await connection.query(
+        `INSERT INTO dj_email_configurations (
+            id,
+            smtp_host,
+            smtp_port,
+            smtp_username,
+            smtp_password,
+            encryption,
+            smtp_auth,
+            from_email,
+            from_name,
+            reply_to,
+            timeout,
+            is_active,
+            created_at,
+            updated_at
+         )
+         SELECT
+            id,
+            smtp_host,
+            smtp_port,
+            smtp_username,
+            smtp_password,
+            encryption,
+            smtp_auth,
+            from_email,
+            from_name,
+            reply_to,
+            timeout,
+            is_active,
+            created_at,
+            updated_at
+         FROM dj_emailConfigurations
+         ON DUPLICATE KEY UPDATE
+            smtp_host = VALUES(smtp_host),
+            smtp_port = VALUES(smtp_port),
+            smtp_username = VALUES(smtp_username),
+            smtp_password = VALUES(smtp_password),
+            encryption = VALUES(encryption),
+            smtp_auth = VALUES(smtp_auth),
+            from_email = VALUES(from_email),
+            from_name = VALUES(from_name),
+            reply_to = VALUES(reply_to),
+            timeout = VALUES(timeout),
+            is_active = VALUES(is_active),
+            updated_at = VALUES(updated_at)`
+    );
+    await connection.query('DROP TABLE dj_emailConfigurations');
 }
 
 async function columnExists(connection, tableName, columnName) {

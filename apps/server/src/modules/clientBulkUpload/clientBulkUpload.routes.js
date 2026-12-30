@@ -22,7 +22,7 @@ function requireClientApp(req, res, next) {
 router.use(requireClientApp);
 router.use(authenticateToken);
 router.use(requireSessionScreen('customers'));
-router.use(requireSessionAction('client_add_privilage'));
+router.use(requireSessionAction('bulk_upload_privilege'));
 
 router.get('/template', clientBulkUploadController.downloadTemplate);
 router.post('/preview', uploadClientExcel, clientBulkUploadController.previewClients);

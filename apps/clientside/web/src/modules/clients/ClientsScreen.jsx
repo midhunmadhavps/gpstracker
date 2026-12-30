@@ -34,6 +34,7 @@ export default function ClientsScreen({ employee }) {
 	const { showSuccess, showError } = usePopup();
 	const canAddClient = hasPrivilege(employee, 'client_add_privilage');
 	const canEditClient = hasPrivilege(employee, 'client_edit_privilage');
+	const canBulkUploadClients = hasPrivilege(employee, 'bulk_upload_privilege');
 	const [clients, setClients] = useState([]);
 	const [query, setQuery] = useState('');
 	const [page, setPage] = useState(1);
@@ -308,7 +309,7 @@ export default function ClientsScreen({ employee }) {
 		</div>
 	) : null;
 
-	if (showBulkUpload) {
+	if (showBulkUpload && canBulkUploadClients) {
 		return (
 			<ClientBulkUploadScreen
 				onBack={() => {
@@ -385,15 +386,15 @@ export default function ClientsScreen({ employee }) {
 						value={query}
 						onChange={(event) => updateQuery(event.target.value)}
 					/>
+					{canBulkUploadClients ? (
+						<button className="clients-cancel-button" type="button" onClick={() => setShowBulkUpload(true)}>
+							Bulk Upload
+						</button>
+					) : null}
 					{canAddClient ? (
-						<>
-							<button className="clients-cancel-button" type="button" onClick={() => setShowBulkUpload(true)}>
-								Bulk Upload
-							</button>
-							<button className="clients-add-button" type="button" onClick={openForm}>
-								Add Client
-							</button>
-						</>
+						<button className="clients-add-button" type="button" onClick={openForm}>
+							Add Client
+						</button>
 					) : null}
 				</div>
 			</div>

@@ -219,7 +219,7 @@ const tableStatements = [
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
     // 9. Email SMTP configuration
-    `CREATE TABLE IF NOT EXISTS dj_emailConfigurations (
+    `CREATE TABLE IF NOT EXISTS dj_email_configurations (
         id INT AUTO_INCREMENT PRIMARY KEY,
         smtp_host VARCHAR(255) NOT NULL,
         smtp_port INT NOT NULL,

@@ -17,7 +17,7 @@ async function findEmailConfiguration() {
             is_active,
             created_at,
             updated_at
-         FROM dj_emailConfigurations
+         FROM dj_email_configurations
          ORDER BY id DESC
          LIMIT 1`
     );
@@ -26,7 +26,7 @@ async function findEmailConfiguration() {
 
 async function createEmailConfiguration(values) {
     const [result] = await pool.execute(
-        `INSERT INTO dj_emailConfigurations (
+        `INSERT INTO dj_email_configurations (
             smtp_host,
             smtp_port,
             smtp_username,
@@ -58,7 +58,7 @@ async function createEmailConfiguration(values) {
 
 async function updateEmailConfiguration(id, values) {
     await pool.execute(
-        `UPDATE dj_emailConfigurations
+        `UPDATE dj_email_configurations
          SET smtp_host = ?,
              smtp_port = ?,
              smtp_username = ?,
