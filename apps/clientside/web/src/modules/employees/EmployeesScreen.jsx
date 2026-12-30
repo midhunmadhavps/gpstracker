@@ -247,6 +247,22 @@ export default function EmployeesScreen({ employee }) {
 					isActive: Boolean(form.isActive),
 				});
 				await loadEmployees(page, query);
+				const selectedCategory = categories.find((category) => Number(category.categoryId) === Number(form.categoryId));
+				setViewEmployee((current) => (
+					current && Number(current.employeeId) === Number(editingEmployeeId)
+						? {
+							...current,
+							name: form.name.trim(),
+							dob: form.dob,
+							email: form.email.trim(),
+							phone: form.phone.trim(),
+							address: form.address.trim(),
+							categoryId: Number(form.categoryId),
+							categoryName: selectedCategory?.categoryName || current.categoryName,
+							isActive: Boolean(form.isActive),
+						}
+						: current
+				));
 				setShowForm(false);
 				setEditingEmployeeId(null);
 				showSuccess(form.isActive ? 'Employee updated.' : 'Employee disabled.');
@@ -280,6 +296,120 @@ export default function EmployeesScreen({ employee }) {
 	}
 
 	const canShowForm = showForm && ((formMode === 'add' && canAddEmployee) || (formMode === 'edit' && canEditEmployee));
+	const formModal = canShowForm ? (
+		<div className="employees-modal-backdrop" onClick={closeForm}>
+			<div
+				aria-labelledby="employee-form-title"
+				aria-modal="true"
+				className="employees-modal"
+				role="dialog"
+				onClick={(event) => event.stopPropagation()}
+			>
+				<div className="employees-modal-head">
+					<h3 id="employee-form-title">
+						{formMode === 'edit' ? 'Edit Employee' : 'Add Employee'}
+					</h3>
+					<button className="employees-modal-close" type="button" onClick={closeForm}>
+						Close
+					</button>
+				</div>
+
+				<form className="employees-form" onSubmit={handleSubmit}>
+					<label>
+						Name
+						<input
+							value={form.name}
+							onChange={(event) => updateField('name', event.target.value)}
+						/>
+					</label>
+					<label>
+						Date of birth
+						<input
+							type="date"
+							value={form.dob}
+							onChange={(event) => updateField('dob', event.target.value)}
+						/>
+					</label>
+					<label>
+						Mail ID
+						<input
+							type="email"
+							value={form.email}
+							onChange={(event) => updateField('email', event.target.value)}
+						/>
+					</label>
+					<label>
+						Number
+						<input
+							value={form.phone}
+							onChange={(event) => updateField('phone', event.target.value)}
+						/>
+					</label>
+					<label>
+						Address
+						<input
+							value={form.address}
+							onChange={(event) => updateField('address', event.target.value)}
+						/>
+					</label>
+					<label>
+						Category
+						<select
+							value={form.categoryId}
+							onChange={(event) => updateField('categoryId', event.target.value)}
+						>
+							<option value="">Select category</option>
+							{categories.map((category) => (
+								<option key={category.categoryId} value={category.categoryId}>
+									{category.categoryName}
+								</option>
+							))}
+						</select>
+					</label>
+					{formMode === 'edit' ? (
+						<label>
+							Active
+							<select
+								value={form.isActive ? 'enable' : 'disable'}
+								onChange={(event) => updateField('isActive', event.target.value === 'enable')}
+							>
+								<option value="enable">Enable</option>
+								<option value="disable">Disable</option>
+							</select>
+						</label>
+					) : (
+						<label>
+							Password
+							<div className="employees-password-field">
+								<input
+									readOnly
+									type={showPassword ? 'text' : 'password'}
+									value={generatedPassword}
+									placeholder="First name + date of birth"
+								/>
+								<button
+									aria-label={showPassword ? 'Hide password' : 'Show password'}
+									className="employees-password-toggle"
+									type="button"
+									onClick={() => setShowPassword((current) => !current)}
+								>
+									<EyeIcon hidden={showPassword} />
+								</button>
+							</div>
+						</label>
+					)}
+					<div className="employees-form-actions">
+						<button className="employees-cancel-button" type="button" onClick={closeForm}>
+							Cancel
+						</button>
+						<button className="employees-add-button" type="submit" disabled={isSaving}>
+							{isSaving ? 'Saving...' : formMode === 'edit' ? 'Save changes' : 'Create employee'}
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	) : null;
 
 	if (viewEmployee) {
 		const details = [
@@ -299,6 +429,11 @@ export default function EmployeesScreen({ employee }) {
 						<p>{viewEmployee.isActive ? 'Active employee' : 'Disabled employee'}</p>
 					</div>
 					<div className="employees-header-actions">
+						{canEditEmployee ? (
+							<button className="employees-add-button" type="button" onClick={() => openEditForm(viewEmployee)}>
+								Edit
+							</button>
+						) : null}
 						<button className="employees-cancel-button" type="button" onClick={() => setViewEmployee(null)}>
 							Back
 						</button>
@@ -321,6 +456,7 @@ export default function EmployeesScreen({ employee }) {
 						</dd>
 					</div>
 				</dl>
+				{formModal}
 			</section>
 		);
 	}
@@ -368,7 +504,6 @@ export default function EmployeesScreen({ employee }) {
 								<th>Category</th>
 								<th>Active</th>
 								<th>View</th>
-								{canEditEmployee ? <th>Edit</th> : null}
 							</tr>
 						</thead>
 						<tbody>
@@ -398,13 +533,6 @@ export default function EmployeesScreen({ employee }) {
 											<ViewIcon />
 										</button>
 									</td>
-									{canEditEmployee ? (
-										<td>
-											<button className="employees-edit-button" type="button" onClick={() => openEditForm(item)}>
-												Edit
-											</button>
-										</td>
-									) : null}
 								</tr>
 							))}
 						</tbody>
@@ -437,120 +565,7 @@ export default function EmployeesScreen({ employee }) {
 				</div>
 			) : null}
 
-			{canShowForm ? (
-				<div className="employees-modal-backdrop" onClick={closeForm}>
-					<div
-						aria-labelledby="employee-form-title"
-						aria-modal="true"
-						className="employees-modal"
-						role="dialog"
-						onClick={(event) => event.stopPropagation()}
-					>
-						<div className="employees-modal-head">
-							<h3 id="employee-form-title">
-								{formMode === 'edit' ? 'Edit Employee' : 'Add Employee'}
-							</h3>
-							<button className="employees-modal-close" type="button" onClick={closeForm}>
-								Close
-							</button>
-						</div>
-
-						<form className="employees-form" onSubmit={handleSubmit}>
-								<label>
-									Name
-									<input
-										value={form.name}
-										onChange={(event) => updateField('name', event.target.value)}
-									/>
-								</label>
-								<label>
-									Date of birth
-									<input
-										type="date"
-										value={form.dob}
-										onChange={(event) => updateField('dob', event.target.value)}
-									/>
-								</label>
-								<label>
-									Mail ID
-									<input
-										type="email"
-										value={form.email}
-										onChange={(event) => updateField('email', event.target.value)}
-									/>
-								</label>
-								<label>
-									Number
-									<input
-										value={form.phone}
-										onChange={(event) => updateField('phone', event.target.value)}
-									/>
-								</label>
-								<label>
-									Address
-									<input
-										value={form.address}
-										onChange={(event) => updateField('address', event.target.value)}
-									/>
-								</label>
-								<label>
-									Category
-									<select
-										value={form.categoryId}
-										onChange={(event) => updateField('categoryId', event.target.value)}
-									>
-										<option value="">Select category</option>
-										{categories.map((category) => (
-											<option key={category.categoryId} value={category.categoryId}>
-												{category.categoryName}
-											</option>
-										))}
-									</select>
-								</label>
-								{formMode === 'edit' ? (
-									<label>
-										Active
-										<select
-											value={form.isActive ? 'enable' : 'disable'}
-											onChange={(event) => updateField('isActive', event.target.value === 'enable')}
-										>
-											<option value="enable">Enable</option>
-											<option value="disable">Disable</option>
-										</select>
-									</label>
-								) : (
-									<label>
-										Password
-										<div className="employees-password-field">
-											<input
-												readOnly
-												type={showPassword ? 'text' : 'password'}
-												value={generatedPassword}
-												placeholder="First name + date of birth"
-											/>
-											<button
-												aria-label={showPassword ? 'Hide password' : 'Show password'}
-												className="employees-password-toggle"
-												type="button"
-												onClick={() => setShowPassword((current) => !current)}
-											>
-												<EyeIcon hidden={showPassword} />
-											</button>
-										</div>
-									</label>
-								)}
-								<div className="employees-form-actions">
-									<button className="employees-cancel-button" type="button" onClick={closeForm}>
-										Cancel
-									</button>
-									<button className="employees-add-button" type="submit" disabled={isSaving}>
-										{isSaving ? 'Saving...' : formMode === 'edit' ? 'Save changes' : 'Create employee'}
-									</button>
-								</div>
-							</form>
-					</div>
-				</div>
-			) : null}
+			{formModal}
 		</section>
 	);
 }

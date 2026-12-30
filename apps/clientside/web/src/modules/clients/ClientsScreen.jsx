@@ -169,6 +169,19 @@ export default function ClientsScreen({ employee }) {
 					isActive: Boolean(form.isActive),
 				});
 				await loadClients(page, query);
+				setViewClient((current) => (
+					current && Number(current.clientId) === Number(editingClientId)
+						? {
+							...current,
+							clientName: form.clientName.trim(),
+							email: form.email.trim(),
+							phone: form.phone.trim(),
+							companyName: form.companyName.trim(),
+							address: form.address.trim(),
+							isActive: Boolean(form.isActive),
+						}
+						: current
+				));
 				setShowForm(false);
 				setEditingClientId(null);
 				showSuccess(form.isActive ? 'Client updated.' : 'Client disabled.');
@@ -194,6 +207,85 @@ export default function ClientsScreen({ employee }) {
 	}
 
 	const canShowForm = showForm && ((formMode === 'add' && canAddClient) || (formMode === 'edit' && canEditClient));
+	const formModal = canShowForm ? (
+		<div className="clients-modal-backdrop" onClick={closeForm}>
+			<div
+				aria-labelledby="client-form-title"
+				aria-modal="true"
+				className="clients-modal"
+				role="dialog"
+				onClick={(event) => event.stopPropagation()}
+			>
+				<div className="clients-modal-head">
+					<h3 id="client-form-title">
+						{formMode === 'edit' ? 'Edit Client' : 'Add Client'}
+					</h3>
+					<button className="clients-modal-close" type="button" onClick={closeForm}>
+						Close
+					</button>
+				</div>
+
+				<form className="clients-form" onSubmit={handleSubmit}>
+					<label>
+						Client name
+						<input
+							value={form.clientName}
+							onChange={(event) => updateField('clientName', event.target.value)}
+						/>
+					</label>
+					<label>
+						Mail ID
+						<input
+							type="email"
+							value={form.email}
+							onChange={(event) => updateField('email', event.target.value)}
+						/>
+					</label>
+					<label>
+						Number
+						<input
+							value={form.phone}
+							onChange={(event) => updateField('phone', event.target.value)}
+						/>
+					</label>
+					<label>
+						Company
+						<input
+							value={form.companyName}
+							onChange={(event) => updateField('companyName', event.target.value)}
+						/>
+					</label>
+					<label>
+						Address
+						<input
+							value={form.address}
+							onChange={(event) => updateField('address', event.target.value)}
+						/>
+					</label>
+					{formMode === 'edit' ? (
+						<label>
+							Active
+							<select
+								value={form.isActive ? 'enable' : 'disable'}
+								onChange={(event) => updateField('isActive', event.target.value === 'enable')}
+							>
+								<option value="enable">Enable</option>
+								<option value="disable">Disable</option>
+							</select>
+						</label>
+					) : null}
+					<div className="clients-form-actions">
+						<button className="clients-cancel-button" type="button" onClick={closeForm}>
+							Cancel
+						</button>
+						<button className="clients-add-button" type="submit" disabled={isSaving}>
+							{isSaving ? 'Saving...' : formMode === 'edit' ? 'Save changes' : 'Create client'}
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	) : null;
 
 	if (viewClient) {
 		const details = [
@@ -212,6 +304,11 @@ export default function ClientsScreen({ employee }) {
 						<p>{viewClient.isActive ? 'Active client' : 'Disabled client'}</p>
 					</div>
 					<div className="clients-header-actions">
+						{canEditClient ? (
+							<button className="clients-add-button" type="button" onClick={() => openEditForm(viewClient)}>
+								Edit
+							</button>
+						) : null}
 						<button className="clients-cancel-button" type="button" onClick={() => setViewClient(null)}>
 							Back
 						</button>
@@ -234,6 +331,7 @@ export default function ClientsScreen({ employee }) {
 						</dd>
 					</div>
 				</dl>
+				{formModal}
 			</section>
 		);
 	}
@@ -280,7 +378,6 @@ export default function ClientsScreen({ employee }) {
 								<th>Address</th>
 								<th>Active</th>
 								<th>View</th>
-								{canEditClient ? <th>Edit</th> : null}
 							</tr>
 						</thead>
 						<tbody>
@@ -307,13 +404,6 @@ export default function ClientsScreen({ employee }) {
 											<ViewIcon />
 										</button>
 									</td>
-									{canEditClient ? (
-										<td>
-											<button className="clients-edit-button" type="button" onClick={() => openEditForm(item)}>
-												Edit
-											</button>
-										</td>
-									) : null}
 								</tr>
 							))}
 						</tbody>
@@ -346,85 +436,7 @@ export default function ClientsScreen({ employee }) {
 				</div>
 			) : null}
 
-			{canShowForm ? (
-				<div className="clients-modal-backdrop" onClick={closeForm}>
-					<div
-						aria-labelledby="client-form-title"
-						aria-modal="true"
-						className="clients-modal"
-						role="dialog"
-						onClick={(event) => event.stopPropagation()}
-					>
-						<div className="clients-modal-head">
-							<h3 id="client-form-title">
-								{formMode === 'edit' ? 'Edit Client' : 'Add Client'}
-							</h3>
-							<button className="clients-modal-close" type="button" onClick={closeForm}>
-								Close
-							</button>
-						</div>
-
-						<form className="clients-form" onSubmit={handleSubmit}>
-							<label>
-								Client name
-								<input
-									value={form.clientName}
-									onChange={(event) => updateField('clientName', event.target.value)}
-								/>
-							</label>
-							<label>
-								Mail ID
-								<input
-									type="email"
-									value={form.email}
-									onChange={(event) => updateField('email', event.target.value)}
-								/>
-							</label>
-							<label>
-								Number
-								<input
-									value={form.phone}
-									onChange={(event) => updateField('phone', event.target.value)}
-								/>
-							</label>
-							<label>
-								Company
-								<input
-									value={form.companyName}
-									onChange={(event) => updateField('companyName', event.target.value)}
-								/>
-							</label>
-							<label>
-								Address
-								<input
-									value={form.address}
-									onChange={(event) => updateField('address', event.target.value)}
-								/>
-							</label>
-							{formMode === 'edit' ? (
-								<label>
-									Active
-									<select
-										value={form.isActive ? 'enable' : 'disable'}
-										onChange={(event) => updateField('isActive', event.target.value === 'enable')}
-									>
-										<option value="enable">Enable</option>
-										<option value="disable">Disable</option>
-									</select>
-								</label>
-							) : null}
-							<div className="clients-form-actions">
-								<button className="clients-cancel-button" type="button" onClick={closeForm}>
-									Cancel
-								</button>
-								<button className="clients-add-button" type="submit" disabled={isSaving}>
-									{isSaving ? 'Saving...' : formMode === 'edit' ? 'Save changes' : 'Create client'}
-								</button>
-							</div>
-						</form>
-					</div>
-				</div>
-			) : null}
+			{formModal}
 		</section>
 	);
 }
