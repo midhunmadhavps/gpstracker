@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getCurrentEmployee, logout } from '../../api/auth.js';
 import {
 	getPrivilegedScreens,
+	hasPrivilege,
 	hasScreen,
 } from '../../../../shared/src/modules/privileges/index.js';
 import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
@@ -9,11 +10,12 @@ import EmployeesScreen from '../employees/EmployeesScreen.jsx';
 import ClientsScreen from '../clients/ClientsScreen.jsx';
 import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
 import ConfigurationsScreen from '../emailConfigurations/ConfigurationsScreen.jsx';
+import DepartmentDesignationScreen from '../departmentDesignation/DepartmentDesignationScreen.jsx';
 import PlaceholderScreen from './PlaceholderScreen.jsx';
 import { usePopup } from '../popup/index.js';
 import './AdminShell.css';
 
-const SIDEBAR_ORDER = ['dashboard', 'tracking', 'employees', 'customers', 'clients', 'assignments', 'reports', 'privileges', 'configurations'];
+const SIDEBAR_ORDER = ['dashboard', 'tracking', 'employees', 'department_designation', 'customers', 'clients', 'assignments', 'reports', 'privileges', 'configurations'];
 
 function sidebarRank(screen) {
 	const keys = [screen.screenKey, screen.pageKey, screen.userLevel].filter(Boolean);
@@ -92,6 +94,17 @@ function SidebarIcon({ name }) {
 		return (
 			<svg {...common}>
 				<path d="M12 3.6 19 6.4v5.3c0 4.2-2.8 7.2-7 8.7-4.2-1.5-7-4.5-7-8.7V6.4L12 3.6Z" />
+			</svg>
+		);
+	}
+
+	if (name === 'department_designation') {
+		return (
+			<svg {...common}>
+				<rect x="4" y="4.5" width="7" height="6" rx="1.4" />
+				<rect x="13" y="4.5" width="7" height="6" rx="1.4" />
+				<rect x="8.5" y="13.5" width="7" height="6" rx="1.4" />
+				<path d="M7.5 10.5v2.2h9V10.5" />
 			</svg>
 		);
 	}
@@ -231,6 +244,9 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 						<ConfigurationsScreen />
 					) : activeScreen.screenKey === 'employees' && hasScreen(currentEmployee, 'employees') ? (
 						<EmployeesScreen employee={currentEmployee} />
+					) : (activeScreen.screenKey === 'department_designation' || activeScreen.screenKey === 'department_designation_view_privilege')
+						&& (hasScreen(currentEmployee, 'department_designation') || hasPrivilege(currentEmployee, 'department_designation_view_privilege')) ? (
+						<DepartmentDesignationScreen employee={currentEmployee} />
 					) : (activeScreen.screenKey === 'customers' || activeScreen.screenKey === 'clients') && (hasScreen(currentEmployee, 'customers') || hasScreen(currentEmployee, 'clients') || hasScreen(currentEmployee, 'client_privilege')) ? (
 						<ClientsScreen employee={currentEmployee} />
 					) : activeScreen.screenKey === 'dashboard' ? (

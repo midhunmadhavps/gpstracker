@@ -7,6 +7,7 @@ const employeeRoutes = require("./src/modules/employees/employee.routes");
 const clientRoutes = require("./src/modules/clients/client.routes");
 const clientBulkUploadRoutes = require("./src/modules/clientBulkUpload/clientBulkUpload.routes");
 const emailConfigurationRoutes = require("./src/modules/emailConfigurations/emailConfiguration.routes");
+const departmentDesignationRoutes = require("./src/modules/departmentDesignation/departmentDesignation.routes");
 const { getAllowedOrigins, getServerUrl, getFrontendUrl } = require("./src/config/urls");
 
 const app = express();
@@ -43,6 +44,7 @@ app.use("/api/employees", employeeRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/clientBulkUpload", clientBulkUploadRoutes);
 app.use("/api/emailConfigurations", emailConfigurationRoutes);
+app.use("/api/departmentDesignation", departmentDesignationRoutes);
 
 app.use((error, req, res, next) => {
     console.error(error);

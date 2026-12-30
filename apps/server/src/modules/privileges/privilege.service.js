@@ -157,6 +157,8 @@ async function createPrivilegeAction(payload) {
         actionName: payload.actionName,
     });
 
+    await privilegeModel.grantActionToSuperAdmins(actionId);
+
     return {
         actionId: Number(actionId),
         actionCode: payload.actionCode,

@@ -155,6 +155,17 @@ async function createAction({ actionCode, actionName }) {
     return result.insertId;
 }
 
+async function grantActionToSuperAdmins(actionId) {
+    await pool.execute(
+        `INSERT INTO dj_privileged_employees (action_id, employee_id)
+         SELECT ?, e.employee_id
+         FROM dj_employee e
+         WHERE e.is_super_admin = TRUE
+         ON DUPLICATE KEY UPDATE employee_id = VALUES(employee_id)`,
+        [actionId]
+    );
+}
+
 async function deleteActionAndGroupGrants(actionId) {
     const connection = await pool.getConnection();
 
@@ -520,6 +531,7 @@ module.exports = {
     findDesignationForGrant,
     findEmployeeForGrant,
     createAction,
+    grantActionToSuperAdmins,
     deleteActionAndGroupGrants,
     countAssignedGroups,
     listAssignedGroups,

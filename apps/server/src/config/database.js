@@ -73,6 +73,7 @@ async function initializeDatabase() {
         await seedDepartmentCatalog(connection);
         await migrateEmployeeGroupToDepartments(connection);
         await grantItDepartmentPrivileges(connection);
+        await grantSuperAdminPrivileges(connection);
         await dropUnusedScreenTables(connection);
 
         console.log('Database initialized successfully.');
@@ -370,6 +371,23 @@ async function migratePrivilegeSchema(connection) {
             user_level = VALUES(user_level)`
     );
 
+    const departmentDesignationActions = [
+        ['department_designation_view_privilege', 'Department & Designation', 'department_designation'],
+        ['department_designation_add_privilege', 'Department & Designation Add', null],
+        ['department_designation_edit_privilege', 'Department & Designation Edit', null],
+    ];
+
+    for (const [actionCode, actionName, userLevel] of departmentDesignationActions) {
+        await connection.query(
+            `INSERT INTO dj_privileged_action (action_code, action_name, user_level)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                action_name = COALESCE(NULLIF(action_name, ''), VALUES(action_name)),
+                user_level = VALUES(user_level)`,
+            [actionCode, actionName, userLevel]
+        );
+    }
+
     const employeeContacts = [
         ['admin@example.com', '+91 98765 41001', 'Kochi, Kerala'],
         ['midhun@gmail.com', '+91 98765 41003', 'Kochi, Kerala'],
@@ -410,6 +428,9 @@ async function ensureDesignationUniqueIndex(connection) {
 async function seedDepartmentCatalog(connection) {
     await ensureDesignationUniqueIndex(connection);
 
+    const [departmentCountRows] = await connection.query(
+        'SELECT COUNT(*) AS total FROM dj_department'
+    );
     const departments = [
         [1, 'IT', 'IT'],
         [2, 'HR', 'HR'],
@@ -418,16 +439,14 @@ async function seedDepartmentCatalog(connection) {
         [5, 'Support', 'SUP'],
     ];
 
-    for (const [id, departmentName, departmentCode] of departments) {
-        await connection.query(
-            `INSERT INTO dj_department (id, department_name, department_code, status)
-             VALUES (?, ?, ?, 1)
-             ON DUPLICATE KEY UPDATE
-                department_name = VALUES(department_name),
-                department_code = VALUES(department_code),
-                status = VALUES(status)`,
-            [id, departmentName, departmentCode]
-        );
+    if (!Number(departmentCountRows[0]?.total || 0)) {
+        for (const [id, departmentName, departmentCode] of departments) {
+            await connection.query(
+                `INSERT INTO dj_department (id, department_name, department_code, status)
+                 VALUES (?, ?, ?, 1)`,
+                [id, departmentName, departmentCode]
+            );
+        }
     }
 
     const designations = [
@@ -444,16 +463,19 @@ async function seedDepartmentCatalog(connection) {
         [5, 'Support Manager', 'SPM'],
     ];
 
-    for (const [departmentId, designationName, designationCode] of designations) {
-        await connection.query(
-            `INSERT INTO dj_designation
-                (department_id, designation_name, designation_code, status)
-             VALUES (?, ?, ?, 1)
-             ON DUPLICATE KEY UPDATE
-                designation_name = VALUES(designation_name),
-                status = VALUES(status)`,
-            [departmentId, designationName, designationCode]
-        );
+    const [designationCountRows] = await connection.query(
+        'SELECT COUNT(*) AS total FROM dj_designation'
+    );
+
+    if (!Number(designationCountRows[0]?.total || 0)) {
+        for (const [departmentId, designationName, designationCode] of designations) {
+            await connection.query(
+                `INSERT INTO dj_designation
+                    (department_id, designation_name, designation_code, status)
+                 VALUES (?, ?, ?, 1)`,
+                [departmentId, designationName, designationCode]
+            );
+        }
     }
 }
 
@@ -657,6 +679,16 @@ async function migrateEmployeeGroupToDepartments(connection) {
          SET e.department_id = COALESCE(e.department_id, d.department_id),
              e.designation_id = COALESCE(e.designation_id, d.id)
          WHERE e.is_super_admin = TRUE`
+    );
+}
+
+async function grantSuperAdminPrivileges(connection) {
+    await connection.query(
+        `INSERT INTO dj_privileged_employees (action_id, employee_id)
+         SELECT pa.id, e.employee_id
+         FROM dj_privileged_action pa
+         INNER JOIN dj_employee e ON e.is_super_admin = TRUE
+         ON DUPLICATE KEY UPDATE employee_id = VALUES(employee_id)`
     );
 }
 

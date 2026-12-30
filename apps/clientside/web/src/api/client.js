@@ -11,6 +11,8 @@ export async function parseResponse(response) {
 		const error = new Error(data.message || data.errors?.[0] || 'Request failed.');
 		error.status = response.status;
 		error.details = data.errors;
+		error.employees = data.employees;
+		error.designations = data.designations;
 		throw error;
 	}
 
