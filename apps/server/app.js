@@ -5,6 +5,7 @@ const authRoutes = require("./src/modules/authentication/auth.routes");
 const privilegeRoutes = require("./src/modules/privileges/privilege.routes");
 const employeeRoutes = require("./src/modules/employees/employee.routes");
 const clientRoutes = require("./src/modules/clients/client.routes");
+const clientBulkUploadRoutes = require("./src/modules/clientBulkUpload/clientBulkUpload.routes");
 const emailConfigurationRoutes = require("./src/modules/emailConfigurations/emailConfiguration.routes");
 const { getAllowedOrigins, getServerUrl, getFrontendUrl } = require("./src/config/urls");
 
@@ -40,6 +41,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/privileges", privilegeRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/clients", clientRoutes);
+app.use("/api/clientBulkUpload", clientBulkUploadRoutes);
 app.use("/api/emailConfigurations", emailConfigurationRoutes);
 
 app.use((error, req, res, next) => {

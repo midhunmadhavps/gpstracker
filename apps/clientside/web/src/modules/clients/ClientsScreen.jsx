@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hasPrivilege } from '../../../../shared/src/modules/privileges/index.js';
 import { createClient, getClients, updateClient } from '../../api/clients.js';
+import ClientBulkUploadScreen from '../clientBulkUpload/ClientBulkUploadScreen.jsx';
 import { usePopup } from '../popup/index.js';
 import './ClientsScreen.css';
 
@@ -45,6 +46,7 @@ export default function ClientsScreen({ employee }) {
 	const [editingClientId, setEditingClientId] = useState(null);
 	const [form, setForm] = useState(emptyForm);
 	const [viewClient, setViewClient] = useState(null);
+	const [showBulkUpload, setShowBulkUpload] = useState(false);
 
 	async function loadClients(nextPage = page, nextQuery = query) {
 		const data = await getClients({
@@ -306,6 +308,18 @@ export default function ClientsScreen({ employee }) {
 		</div>
 	) : null;
 
+	if (showBulkUpload) {
+		return (
+			<ClientBulkUploadScreen
+				onBack={() => {
+					setShowBulkUpload(false);
+					loadClients(1, query);
+					setPage(1);
+				}}
+			/>
+		);
+	}
+
 	if (viewClient) {
 		const details = [
 			{ label: 'ID number', value: displayValue(viewClient.clientId) },
@@ -372,9 +386,14 @@ export default function ClientsScreen({ employee }) {
 						onChange={(event) => updateQuery(event.target.value)}
 					/>
 					{canAddClient ? (
-						<button className="clients-add-button" type="button" onClick={openForm}>
-							Add Client
-						</button>
+						<>
+							<button className="clients-cancel-button" type="button" onClick={() => setShowBulkUpload(true)}>
+								Bulk Upload
+							</button>
+							<button className="clients-add-button" type="button" onClick={openForm}>
+								Add Client
+							</button>
+						</>
 					) : null}
 				</div>
 			</div>
