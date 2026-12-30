@@ -194,6 +194,20 @@
 	font-weight: 600;
 }
 
+.employees-assigned {
+	display: grid;
+	gap: 12px;
+}
+
+.employees-assigned-head h3 {
+	margin: 0;
+}
+
+.employees-assigned-head p {
+	margin: 6px 0 0;
+	color: #64748b;
+}
+
 .employees-modal-backdrop {
 	position: fixed;
 	inset: 0;

@@ -45,7 +45,8 @@ async function listEmployees({ search = '', limit = 5, offset = 0 } = {}) {
             e.address,
             e.category_id,
             e.is_active,
-            g.group_name
+            g.group_name,
+            g.role_key
          FROM dj_employee e
          LEFT JOIN dj_employee_group g ON g.id = e.category_id
          ${filter.sql}
@@ -96,7 +97,8 @@ async function findById(employeeId) {
             e.address,
             e.category_id,
             e.is_active,
-            g.group_name
+            g.group_name,
+            g.role_key
          FROM dj_employee e
          LEFT JOIN dj_employee_group g ON g.id = e.category_id
          WHERE e.employee_id = ?
@@ -121,6 +123,24 @@ async function updateEmployee(employeeId, { name, email, phone, address, dob, ca
     );
 }
 
+async function listAssignedClients(employeeId) {
+    const [rows] = await pool.execute(
+        `SELECT
+            client_id,
+            client_name,
+            email,
+            phone,
+            company_name,
+            address,
+            is_active
+         FROM dj_clients
+         WHERE employee_id = ?
+         ORDER BY client_name ASC, client_id ASC`,
+        [employeeId]
+    );
+    return rows;
+}
+
 async function createEmployee({ name, email, phone, address, dob, categoryId, passwordHash }) {
     const [result] = await pool.execute(
         `INSERT INTO dj_employee
@@ -138,6 +158,7 @@ module.exports = {
     findCategoryById,
     findByEmail,
     findById,
+    listAssignedClients,
     createEmployee,
     updateEmployee,
 };

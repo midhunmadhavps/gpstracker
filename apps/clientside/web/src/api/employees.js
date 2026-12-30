@@ -17,6 +17,10 @@ export function getEmployeeCategories() {
 	return apiRequest('/api/employees/categories');
 }
 
+export function getEmployee(employeeId) {
+	return apiRequest(`/api/employees/${employeeId}`);
+}
+
 export function createEmployee(payload) {
 	return apiRequest('/api/employees', {
 		method: 'POST',

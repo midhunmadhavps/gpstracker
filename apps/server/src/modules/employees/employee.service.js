@@ -19,6 +19,19 @@ function toPublicEmployee(row) {
         address: row.address || '',
         categoryId: row.category_id ? Number(row.category_id) : null,
         categoryName: row.group_name || '',
+        roleKey: row.role_key || '',
+        isActive: Boolean(row.is_active),
+    };
+}
+
+function toPublicAssignedClient(row) {
+    return {
+        clientId: Number(row.client_id),
+        clientName: row.client_name || '',
+        email: row.email || '',
+        phone: row.phone || '',
+        companyName: row.company_name || '',
+        address: row.address || '',
         isActive: Boolean(row.is_active),
     };
 }
@@ -40,6 +53,23 @@ async function listEmployees({ page = 1, pageSize = 5, search = '' } = {}) {
         pageSize: safePageSize,
         total,
         totalPages,
+    };
+}
+
+async function getEmployee(employeeId) {
+    const employee = await employeeModel.findById(employeeId);
+    if (!employee) {
+        throw httpError('Employee not found.', 404);
+    }
+
+    const publicEmployee = toPublicEmployee(employee);
+    const assignedClients = publicEmployee.roleKey === 'EMPLOYEE'
+        ? (await employeeModel.listAssignedClients(employeeId)).map(toPublicAssignedClient)
+        : [];
+
+    return {
+        employee: publicEmployee,
+        assignedClients,
     };
 }
 
@@ -126,6 +156,7 @@ async function createEmployee(payload, actor) {
 
 module.exports = {
     listEmployees,
+    getEmployee,
     listCategories,
     createEmployee,
     updateEmployee,

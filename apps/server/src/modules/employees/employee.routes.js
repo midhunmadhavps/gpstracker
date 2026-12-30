@@ -29,6 +29,7 @@ router.get(
     employeeController.listCategories
 );
 router.post('/', requireSessionAction('add_employee_privilege'), employeeController.createEmployee);
+router.get('/:employeeId', employeeController.getEmployee);
 router.patch('/:employeeId', requireSessionAction('edit_employee_privilege'), employeeController.updateEmployee);
 
 module.exports = router;

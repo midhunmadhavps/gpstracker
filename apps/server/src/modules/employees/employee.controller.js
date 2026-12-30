@@ -21,6 +21,20 @@ async function listEmployees(req, res, next) {
     }
 }
 
+async function getEmployee(req, res, next) {
+    try {
+        const employeeId = Number(req.params.employeeId);
+        if (!employeeId) {
+            return res.status(400).json({ message: 'Employee ID is required.' });
+        }
+
+        const data = await employeeService.getEmployee(employeeId);
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 async function listCategories(req, res, next) {
     try {
         const data = await employeeService.listCategories(req.employee);
@@ -77,6 +91,7 @@ async function createEmployee(req, res, next) {
 
 module.exports = {
     listEmployees,
+    getEmployee,
     listCategories,
     createEmployee,
     updateEmployee,

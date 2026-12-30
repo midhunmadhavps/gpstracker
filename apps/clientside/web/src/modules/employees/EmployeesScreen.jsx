@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hasPrivilege } from '../../../../shared/src/modules/privileges/index.js';
-import { createEmployee, getEmployeeCategories, getEmployees, updateEmployee } from '../../api/employees.js';
+import { createEmployee, getEmployee, getEmployeeCategories, getEmployees, updateEmployee } from '../../api/employees.js';
 import { usePopup } from '../popup/index.js';
 import './EmployeesScreen.css';
 
@@ -93,6 +93,9 @@ export default function EmployeesScreen({ employee }) {
 	const [showPassword, setShowPassword] = useState(true);
 	const [form, setForm] = useState(emptyForm);
 	const [viewEmployee, setViewEmployee] = useState(null);
+	const [assignedClients, setAssignedClients] = useState([]);
+	const [assignedPage, setAssignedPage] = useState(1);
+	const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 	const generatedPassword = buildEmployeePassword(form.name, form.dob);
 
 	async function loadEmployees(nextPage = page, nextQuery = query) {
@@ -140,6 +143,17 @@ export default function EmployeesScreen({ employee }) {
 		return `Showing ${from}-${to} of ${total}`;
 	}, [page, total]);
 
+	const assignedTotalPages = Math.max(1, Math.ceil(assignedClients.length / PAGE_SIZE));
+	const assignedPageClients = assignedClients.slice((assignedPage - 1) * PAGE_SIZE, assignedPage * PAGE_SIZE);
+	const assignedPageLabel = useMemo(() => {
+		if (!assignedClients.length) {
+			return '0 clients';
+		}
+		const from = (assignedPage - 1) * PAGE_SIZE + 1;
+		const to = Math.min(assignedPage * PAGE_SIZE, assignedClients.length);
+		return `Showing ${from}-${to} of ${assignedClients.length}`;
+	}, [assignedClients.length, assignedPage]);
+
 	async function loadCategories() {
 		const categoryData = await getEmployeeCategories();
 		const nextCategories = categoryData.categories || [];
@@ -166,6 +180,29 @@ export default function EmployeesScreen({ employee }) {
 		} catch (error) {
 			showError(error.message || 'Unable to open the add employee form.');
 		}
+	}
+
+	async function openEmployeeDetails(item) {
+		setViewEmployee(item);
+		setAssignedClients([]);
+		setAssignedPage(1);
+		setIsLoadingDetails(true);
+
+		try {
+			const data = await getEmployee(item.employeeId);
+			setViewEmployee(data.employee || item);
+			setAssignedClients(data.assignedClients || []);
+		} catch (error) {
+			showError(error.message || 'Unable to load employee details.');
+		} finally {
+			setIsLoadingDetails(false);
+		}
+	}
+
+	function closeEmployeeDetails() {
+		setViewEmployee(null);
+		setAssignedClients([]);
+		setAssignedPage(1);
 	}
 
 	async function openEditForm(item) {
@@ -247,22 +284,12 @@ export default function EmployeesScreen({ employee }) {
 					isActive: Boolean(form.isActive),
 				});
 				await loadEmployees(page, query);
-				const selectedCategory = categories.find((category) => Number(category.categoryId) === Number(form.categoryId));
-				setViewEmployee((current) => (
-					current && Number(current.employeeId) === Number(editingEmployeeId)
-						? {
-							...current,
-							name: form.name.trim(),
-							dob: form.dob,
-							email: form.email.trim(),
-							phone: form.phone.trim(),
-							address: form.address.trim(),
-							categoryId: Number(form.categoryId),
-							categoryName: selectedCategory?.categoryName || current.categoryName,
-							isActive: Boolean(form.isActive),
-						}
-						: current
-				));
+				if (viewEmployee && Number(viewEmployee.employeeId) === Number(editingEmployeeId)) {
+					const details = await getEmployee(editingEmployeeId);
+					setViewEmployee(details.employee);
+					setAssignedClients(details.assignedClients || []);
+					setAssignedPage(1);
+				}
 				setShowForm(false);
 				setEditingEmployeeId(null);
 				showSuccess(form.isActive ? 'Employee updated.' : 'Employee disabled.');
@@ -434,7 +461,7 @@ export default function EmployeesScreen({ employee }) {
 								Edit
 							</button>
 						) : null}
-						<button className="employees-cancel-button" type="button" onClick={() => setViewEmployee(null)}>
+						<button className="employees-cancel-button" type="button" onClick={closeEmployeeDetails}>
 							Back
 						</button>
 					</div>
@@ -456,6 +483,83 @@ export default function EmployeesScreen({ employee }) {
 						</dd>
 					</div>
 				</dl>
+
+				{viewEmployee.roleKey === 'EMPLOYEE' ? (
+					<div className="employees-assigned">
+						<div className="employees-assigned-head">
+							<h3>Assigned clients</h3>
+							<p>
+								{isLoadingDetails
+									? 'Loading assigned clients...'
+									: `${assignedClients.length} client${assignedClients.length === 1 ? '' : 's'} assigned to this employee.`}
+							</p>
+						</div>
+
+						{!isLoadingDetails && assignedClients.length === 0 ? (
+							<p className="employees-empty">No clients assigned.</p>
+						) : null}
+
+						{!isLoadingDetails && assignedClients.length > 0 ? (
+							<div className="employees-table-wrap">
+								<table className="employees-table">
+									<thead>
+										<tr>
+											<th>ID number</th>
+											<th>Name</th>
+											<th>Mail ID</th>
+											<th>Number</th>
+											<th>Company</th>
+											<th>Address</th>
+											<th>Active</th>
+										</tr>
+									</thead>
+									<tbody>
+										{assignedPageClients.map((client) => (
+											<tr key={client.clientId}>
+												<td>{displayValue(client.clientId)}</td>
+												<td>{displayValue(client.clientName)}</td>
+												<td>{displayValue(client.email)}</td>
+												<td>{displayValue(client.phone)}</td>
+												<td>{displayValue(client.companyName)}</td>
+												<td>{displayValue(client.address)}</td>
+												<td>
+													<span className={client.isActive ? 'employees-status enable' : 'employees-status disable'}>
+														{client.isActive ? 'Enable' : 'Disable'}
+													</span>
+												</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+						) : null}
+
+						{!isLoadingDetails && assignedClients.length > 0 ? (
+							<div className="employees-pager">
+								<span>{assignedPageLabel}</span>
+								<div className="employees-pager-actions">
+									<button
+										className="employees-cancel-button"
+										disabled={assignedPage <= 1}
+										type="button"
+										onClick={() => setAssignedPage((current) => Math.max(1, current - 1))}
+									>
+										Previous
+									</button>
+									<span>Page {assignedPage} of {assignedTotalPages}</span>
+									<button
+										className="employees-cancel-button"
+										disabled={assignedPage >= assignedTotalPages}
+										type="button"
+										onClick={() => setAssignedPage((current) => current + 1)}
+									>
+										Next
+									</button>
+								</div>
+							</div>
+						) : null}
+					</div>
+				) : null}
 				{formModal}
 			</section>
 		);
@@ -528,7 +632,7 @@ export default function EmployeesScreen({ employee }) {
 											aria-label={`View ${item.name || 'employee'}`}
 											className="employees-view-button"
 											type="button"
-											onClick={() => setViewEmployee(item)}
+											onClick={() => openEmployeeDetails(item)}
 										>
 											<ViewIcon />
 										</button>
