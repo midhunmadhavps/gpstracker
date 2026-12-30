@@ -1,5 +1,9 @@
 const privilegeService = require('./privilege.service');
-const { validatePrivilegePayload, validateAssignPrivilegePayload } = require('./privilege.validation');
+const {
+    validatePrivilegePayload,
+    validateAssignPrivilegePayload,
+    validateAssignCustomPrivilegePayload,
+} = require('./privilege.validation');
 
 function sendError(res, error, next) {
     if (error.statusCode) {
@@ -50,16 +54,80 @@ async function createPrivilegeAction(req, res, next) {
     }
 }
 
+function readActionId(req, res) {
+    const actionId = Number(req.params.actionId);
+    if (!actionId) {
+        res.status(400).json({ message: 'Privilege ID is required.' });
+        return null;
+    }
+    return actionId;
+}
+
+function readSearch(req) {
+    return typeof req.query.search === 'string' ? req.query.search.trim() : '';
+}
+
 async function getPrivilegeActionDetail(req, res, next) {
     try {
-        const actionId = Number(req.params.actionId);
+        const actionId = readActionId(req, res);
         if (!actionId) {
-            return res.status(400).json({ message: 'Privilege ID is required.' });
+            return undefined;
         }
 
-        const data = await privilegeService.getPrivilegeActionDetail(actionId, {
+        const data = await privilegeService.getPrivilegeActionDetail(actionId);
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listAssignedGroups(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const data = await privilegeService.listAssignedGroups(actionId, {
             page: req.query.page,
             pageSize: req.query.pageSize,
+            search: readSearch(req),
+        });
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listCustomEmployees(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const data = await privilegeService.listCustomEmployees(actionId, {
+            page: req.query.page,
+            pageSize: req.query.pageSize,
+            search: readSearch(req),
+        });
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listEmployeesForGrant(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const data = await privilegeService.listEmployeesForGrant(actionId, {
+            page: req.query.page,
+            pageSize: req.query.pageSize,
+            search: readSearch(req),
         });
         return res.status(200).json(data);
     } catch (error) {
@@ -84,7 +152,50 @@ async function assignPrivilegeToGroups(req, res, next) {
 
         const data = await privilegeService.assignPrivilegeToGroups(actionId, validation.value.groupIds);
         return res.status(200).json({
-            message: 'Privilege assigned.',
+            message: 'Group privilege assigned.',
+            grant: data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function assignPrivilegeToEmployees(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const validation = validateAssignCustomPrivilegePayload(req.body);
+        if (!validation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: validation.errors,
+            });
+        }
+
+        const data = await privilegeService.assignPrivilegeToEmployees(actionId, validation.value.employeeIds);
+        return res.status(200).json({
+            message: 'Custom privilege assigned.',
+            grant: data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function deletePrivilegeGroupGrant(req, res, next) {
+    try {
+        const actionId = Number(req.params.actionId);
+        const groupId = Number(req.params.groupId);
+        if (!actionId || !groupId) {
+            return res.status(400).json({ message: 'Privilege ID and group ID are required.' });
+        }
+
+        const data = await privilegeService.deletePrivilegeGroupGrant(actionId, groupId);
+        return res.status(200).json({
+            message: 'Privilege group entry deleted.',
             grant: data,
         });
     } catch (error) {
@@ -102,7 +213,7 @@ async function deletePrivilegeEmployeeGrant(req, res, next) {
 
         const data = await privilegeService.deletePrivilegeEmployeeGrant(actionId, employeeId);
         return res.status(200).json({
-            message: 'Privilege group entry deleted.',
+            message: 'Custom privilege entry deleted.',
             grant: data,
         });
     } catch (error) {
@@ -132,7 +243,12 @@ module.exports = {
     listGroupsForGrant,
     createPrivilegeAction,
     getPrivilegeActionDetail,
+    listAssignedGroups,
+    listCustomEmployees,
+    listEmployeesForGrant,
     assignPrivilegeToGroups,
+    assignPrivilegeToEmployees,
+    deletePrivilegeGroupGrant,
     deletePrivilegeEmployeeGrant,
     deletePrivilegeAction,
 };

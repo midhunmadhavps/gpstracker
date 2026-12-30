@@ -1,6 +1,6 @@
 import { apiRequest } from './client.js';
 
-export function getPrivilegeActions({ page = 1, pageSize = 5, search = '' } = {}) {
+function withListParams({ page = 1, pageSize = 5, search = '' } = {}) {
 	const params = new URLSearchParams({
 		page: String(page),
 		pageSize: String(pageSize),
@@ -10,26 +10,50 @@ export function getPrivilegeActions({ page = 1, pageSize = 5, search = '' } = {}
 		params.set('search', search);
 	}
 
-	return apiRequest(`/api/privileges?${params.toString()}`);
+	return params.toString();
+}
+
+export function getPrivilegeActions({ page = 1, pageSize = 5, search = '' } = {}) {
+	return apiRequest(`/api/privileges?${withListParams({ page, pageSize, search })}`);
 }
 
 export function getPrivilegeGroups() {
 	return apiRequest('/api/privileges/groups');
 }
 
-export function getPrivilegeAction(actionId, { page = 1, pageSize = 5 } = {}) {
-	const params = new URLSearchParams({
-		page: String(page),
-		pageSize: String(pageSize),
-	});
+export function getPrivilegeAction(actionId) {
+	return apiRequest(`/api/privileges/${actionId}`);
+}
 
-	return apiRequest(`/api/privileges/${actionId}?${params.toString()}`);
+export function getPrivilegeAssignedGroups(actionId, { page = 1, pageSize = 5, search = '' } = {}) {
+	return apiRequest(`/api/privileges/${actionId}/groups?${withListParams({ page, pageSize, search })}`);
+}
+
+export function getPrivilegeCustomEmployees(actionId, { page = 1, pageSize = 5, search = '' } = {}) {
+	return apiRequest(`/api/privileges/${actionId}/employees?${withListParams({ page, pageSize, search })}`);
+}
+
+export function getPrivilegeAssignEmployees(actionId, { page = 1, pageSize = 5, search = '' } = {}) {
+	return apiRequest(`/api/privileges/${actionId}/assign-employees?${withListParams({ page, pageSize, search })}`);
 }
 
 export function assignPrivilegeToGroups(actionId, groupIds) {
 	return apiRequest(`/api/privileges/${actionId}/assign`, {
 		method: 'POST',
 		body: JSON.stringify({ groupIds }),
+	});
+}
+
+export function assignPrivilegeToEmployees(actionId, employeeIds) {
+	return apiRequest(`/api/privileges/${actionId}/custom-assign`, {
+		method: 'POST',
+		body: JSON.stringify({ employeeIds }),
+	});
+}
+
+export function deletePrivilegeGroupGrant(actionId, groupId) {
+	return apiRequest(`/api/privileges/${actionId}/groups/${groupId}`, {
+		method: 'DELETE',
 	});
 }
 

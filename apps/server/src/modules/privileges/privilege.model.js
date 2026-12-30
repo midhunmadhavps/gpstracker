@@ -143,48 +143,142 @@ async function deleteActionAndGroupGrants(actionId) {
     }
 }
 
-const employeesForActionWhere = `
-    g.is_super_admin = TRUE
-    OR e.category_id IN (
-        SELECT customer_group_id
-        FROM dj_privileged_employee_group
-        WHERE action_id = ?
-    )
-    OR e.employee_id IN (
-        SELECT customer_id
-        FROM dj_privileged_employee_group_users
-        WHERE action_id = ?
-    )
-`;
+function assignedGroupSearch(actionId, search) {
+    const params = [actionId];
+    let sql = 'WHERE peg.action_id = ?';
 
-async function countEmployeesForAction(actionId) {
+    if (search) {
+        sql += ' AND g.group_name LIKE ?';
+        params.push(`%${search}%`);
+    }
+
+    return { sql, params };
+}
+
+async function countAssignedGroups(actionId, search = '') {
+    const filter = assignedGroupSearch(actionId, search);
     const [rows] = await pool.execute(
-        `SELECT COUNT(DISTINCT e.employee_id) AS total
-         FROM dj_employee e
-         LEFT JOIN dj_employee_group g ON g.id = e.category_id
-         WHERE ${employeesForActionWhere}`,
-        [actionId, actionId]
+        `SELECT COUNT(*) AS total
+         FROM dj_privileged_employee_group peg
+         INNER JOIN dj_employee_group g ON g.id = peg.customer_group_id
+         ${filter.sql}`,
+        filter.params
     );
     return Number(rows[0]?.total || 0);
 }
 
-async function listEmployeesForAction(actionId, { limit = 5, offset = 0 } = {}) {
+async function listAssignedGroups(actionId, { search = '', limit = 5, offset = 0 } = {}) {
+    const filter = assignedGroupSearch(actionId, search);
     const safeLimit = Math.max(1, Number(limit) || 5);
     const safeOffset = Math.max(0, Number(offset) || 0);
     const [rows] = await pool.query(
-        `SELECT DISTINCT
+        `SELECT
+            g.id AS group_id,
+            g.group_name
+         FROM dj_privileged_employee_group peg
+         INNER JOIN dj_employee_group g ON g.id = peg.customer_group_id
+         ${filter.sql}
+         ORDER BY g.group_name ASC, g.id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+        filter.params
+    );
+    return rows;
+}
+
+function customEmployeeSearch(actionId, search) {
+    const params = [actionId];
+    let sql = 'WHERE pegu.action_id = ?';
+
+    if (search) {
+        const like = `%${search}%`;
+        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR g.group_name LIKE ?)';
+        params.push(like, like, like);
+    }
+
+    return { sql, params };
+}
+
+async function countCustomEmployees(actionId, search = '') {
+    const filter = customEmployeeSearch(actionId, search);
+    const [rows] = await pool.execute(
+        `SELECT COUNT(*) AS total
+         FROM dj_privileged_employee_group_users pegu
+         INNER JOIN dj_employee e ON e.employee_id = pegu.customer_id
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         ${filter.sql}`,
+        filter.params
+    );
+    return Number(rows[0]?.total || 0);
+}
+
+async function listCustomEmployees(actionId, { search = '', limit = 5, offset = 0 } = {}) {
+    const filter = customEmployeeSearch(actionId, search);
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT
             e.employee_id,
             e.name,
             e.email,
             e.is_active,
             g.id AS group_id,
             g.group_name
-         FROM dj_employee e
+         FROM dj_privileged_employee_group_users pegu
+         INNER JOIN dj_employee e ON e.employee_id = pegu.customer_id
          LEFT JOIN dj_employee_group g ON g.id = e.category_id
-         WHERE ${employeesForActionWhere}
+         ${filter.sql}
          ORDER BY e.name ASC, e.employee_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
-        [actionId, actionId]
+        filter.params
+    );
+    return rows;
+}
+
+function grantEmployeeSearch(search) {
+    const params = [];
+    let sql = 'WHERE e.is_active = TRUE';
+
+    if (search) {
+        const like = `%${search}%`;
+        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR g.group_name LIKE ?)';
+        params.push(like, like, like);
+    }
+
+    return { sql, params };
+}
+
+async function countEmployeesForGrant(search = '') {
+    const filter = grantEmployeeSearch(search);
+    const [rows] = await pool.execute(
+        `SELECT COUNT(*) AS total
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         ${filter.sql}`,
+        filter.params
+    );
+    return Number(rows[0]?.total || 0);
+}
+
+async function listEmployeesForGrant(actionId, { search = '', limit = 5, offset = 0 } = {}) {
+    const filter = grantEmployeeSearch(search);
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT
+            e.employee_id,
+            e.name,
+            e.email,
+            g.id AS group_id,
+            g.group_name,
+            CASE WHEN pegu.id IS NULL THEN 0 ELSE 1 END AS already_assigned
+         FROM dj_employee e
+         LEFT JOIN dj_employee_group g ON g.id = e.category_id
+         LEFT JOIN dj_privileged_employee_group_users pegu
+            ON pegu.customer_id = e.employee_id AND pegu.action_id = ?
+         ${filter.sql}
+         ORDER BY e.name ASC, e.employee_id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+        [actionId, ...filter.params]
     );
     return rows;
 }
@@ -215,6 +309,35 @@ async function deleteGroupGrant(actionId, groupId) {
         `DELETE FROM dj_privileged_employee_group
          WHERE action_id = ? AND customer_group_id = ?`,
         [actionId, groupId]
+    );
+    return Number(result.affectedRows || 0);
+}
+
+async function createUserGrant(actionId, employeeId) {
+    await pool.execute(
+        `INSERT INTO dj_privileged_employee_group_users (action_id, customer_id)
+         VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id)`,
+        [actionId, employeeId]
+    );
+}
+
+async function findUserGrant(actionId, employeeId) {
+    const [rows] = await pool.execute(
+        `SELECT id, action_id, customer_id
+         FROM dj_privileged_employee_group_users
+         WHERE action_id = ? AND customer_id = ?
+         LIMIT 1`,
+        [actionId, employeeId]
+    );
+    return rows[0] || null;
+}
+
+async function deleteUserGrant(actionId, employeeId) {
+    const [result] = await pool.execute(
+        `DELETE FROM dj_privileged_employee_group_users
+         WHERE action_id = ? AND customer_id = ?`,
+        [actionId, employeeId]
     );
     return Number(result.affectedRows || 0);
 }
@@ -259,10 +382,17 @@ module.exports = {
     findEmployeeForGrant,
     createAction,
     deleteActionAndGroupGrants,
-    countEmployeesForAction,
-    listEmployeesForAction,
+    countAssignedGroups,
+    listAssignedGroups,
+    countCustomEmployees,
+    listCustomEmployees,
+    countEmployeesForGrant,
+    listEmployeesForGrant,
     createGroupGrant,
     findGroupGrant,
     deleteGroupGrant,
+    createUserGrant,
+    findUserGrant,
+    deleteUserGrant,
     listAccessForEmployee,
 };

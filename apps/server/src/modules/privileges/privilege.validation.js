@@ -43,7 +43,26 @@ function validateAssignPrivilegePayload(body = {}) {
     };
 }
 
+function validateAssignCustomPrivilegePayload(body = {}) {
+    const rawIds = Array.isArray(body.employeeIds) ? body.employeeIds : [];
+    const employeeIds = [...new Set(rawIds.map((value) => Number(value)).filter((value) => value > 0))];
+    const errors = [];
+
+    if (!employeeIds.length) {
+        errors.push('Select at least one employee.');
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors,
+        value: {
+            employeeIds,
+        },
+    };
+}
+
 module.exports = {
     validatePrivilegePayload,
     validateAssignPrivilegePayload,
+    validateAssignCustomPrivilegePayload,
 };

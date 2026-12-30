@@ -10,8 +10,78 @@
 	gap: 16px;
 }
 
-.privileges-header h2 {
+.privileges-header h2,
+.privileges-header h3 {
 	margin: 0;
+}
+
+.privileges-tabs {
+	display: flex;
+	align-items: stretch;
+	width: 100%;
+	height: 54px;
+	overflow: hidden;
+	border-radius: 14px;
+	background: #e9edf3;
+}
+
+.privileges-tab {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	width: 240px;
+	height: 54px;
+	padding: 0 18px;
+	border: 0;
+	background: transparent;
+	color: #8b97a8;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.privileges-tab span {
+	position: relative;
+	z-index: 1;
+	display: grid;
+	justify-items: center;
+	gap: 5px;
+}
+
+.privileges-tab.active {
+	color: #0f172a;
+}
+
+.privileges-tab.active span::after {
+	content: "";
+	width: 38px;
+	height: 2px;
+	border-radius: 999px;
+	background: #1d4ed8;
+}
+
+.privileges-tab-shape {
+	position: absolute;
+	top: 0;
+	z-index: 0;
+	height: 54px;
+	pointer-events: none;
+}
+
+.privileges-tab-shape.start {
+	left: 0;
+	width: 270px;
+}
+
+.privileges-tab-shape.middle {
+	left: 50%;
+	width: 300px;
+	transform: translateX(-50%);
+}
+
+.privileges-tab:focus-visible {
+	outline: 2px solid #1d4ed8;
+	outline-offset: -4px;
 }
 
 .privileges-header p,
@@ -126,6 +196,11 @@
 	color: #1d4ed8;
 }
 
+.privileges-row-view:disabled {
+	cursor: default;
+	opacity: 0.55;
+}
+
 .privileges-row-delete {
 	background: #fef2f2;
 	color: #b91c1c;
@@ -174,6 +249,21 @@
 	border-radius: 16px;
 	background: #ffffff;
 	box-shadow: 0 24px 60px rgb(15 23 42 / 18%);
+}
+
+.privileges-assign-modal {
+	width: min(720px, 100%);
+	display: grid;
+	gap: 12px;
+}
+
+.privileges-modal-search {
+	width: 100%;
+	min-width: 0;
+}
+
+.privileges-assign-table {
+	margin-top: 4px;
 }
 
 .privileges-modal-head,
@@ -243,5 +333,10 @@
 	.privileges-search {
 		width: 100%;
 		min-width: 0;
+	}
+
+	.privileges-tab {
+		width: 50%;
+		font-size: 13px;
 	}
 }
