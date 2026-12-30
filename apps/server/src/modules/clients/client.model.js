@@ -277,6 +277,79 @@ async function findVisitById(visitId) {
     return rows[0] || null;
 }
 
+function adminClientSearch(search) {
+    if (!search) {
+        return { sql: '', params: [] };
+    }
+
+    const like = `%${search}%`;
+    return {
+        sql: `WHERE client_name LIKE ?
+            OR email LIKE ?
+            OR phone LIKE ?
+            OR company_name LIKE ?
+            OR address LIKE ?
+            OR CAST(client_id AS CHAR) LIKE ?`,
+        params: [like, like, like, like, like, like],
+    };
+}
+
+async function countAdminClients(search = '') {
+    const filter = adminClientSearch(search);
+    const [rows] = await pool.execute(
+        `SELECT COUNT(*) AS total FROM dj_clients ${filter.sql}`,
+        filter.params
+    );
+    return Number(rows[0]?.total || 0);
+}
+
+async function listAdminClients({ search = '', limit = 5, offset = 0 } = {}) {
+    const filter = adminClientSearch(search);
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT ${CLIENT_COLUMNS}
+         FROM dj_clients
+         ${filter.sql}
+         ORDER BY client_name ASC, client_id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+        filter.params
+    );
+    return rows;
+}
+
+async function findClientByEmail(email) {
+    const [rows] = await pool.execute(
+        `SELECT client_id, email FROM dj_clients WHERE email = ? LIMIT 1`,
+        [email]
+    );
+    return rows[0] || null;
+}
+
+async function createClient({ clientName, email, phone, companyName, address }) {
+    const [result] = await pool.execute(
+        `INSERT INTO dj_clients
+            (client_name, email, phone, company_name, address, is_active)
+         VALUES (?, ?, ?, ?, ?, TRUE)`,
+        [clientName, email, phone || null, companyName || null, address || null]
+    );
+    return result.insertId;
+}
+
+async function updateClient(clientId, { clientName, email, phone, companyName, address, isActive }) {
+    await pool.execute(
+        `UPDATE dj_clients
+         SET client_name = ?,
+             email = ?,
+             phone = ?,
+             company_name = ?,
+             address = ?,
+             is_active = ?
+         WHERE client_id = ?`,
+        [clientName, email, phone || null, companyName || null, address || null, isActive, clientId]
+    );
+}
+
 async function findClientById(clientId, employeeId = null) {
     const assignment = assignmentClause(employeeId);
     const [rows] = await pool.execute(
@@ -295,6 +368,11 @@ module.exports = {
     findLatestClient,
     listRecentClients,
     listClients,
+    countAdminClients,
+    listAdminClients,
+    findClientByEmail,
+    createClient,
+    updateClient,
     findClientById,
     findOpenVisit,
     findCompletedVisit,

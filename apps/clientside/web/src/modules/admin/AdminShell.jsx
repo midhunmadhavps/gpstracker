@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/src/modules/privileges/index.js';
 import LiveTrackingScreen from '../tracking/LiveTrackingScreen.jsx';
 import EmployeesScreen from '../employees/EmployeesScreen.jsx';
+import ClientsScreen from '../clients/ClientsScreen.jsx';
 import PrivilegesScreen from '../privileges/PrivilegesScreen.jsx';
 import PlaceholderScreen from './PlaceholderScreen.jsx';
 import { usePopup } from '../popup/index.js';
@@ -117,6 +118,8 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 						<PrivilegesScreen />
 					) : activeScreen.screenKey === 'employees' && hasScreen(currentEmployee, 'employees') ? (
 						<EmployeesScreen employee={currentEmployee} />
+					) : (activeScreen.screenKey === 'customers' || activeScreen.screenKey === 'clients') && (hasScreen(currentEmployee, 'customers') || hasScreen(currentEmployee, 'clients') || hasScreen(currentEmployee, 'client_privilege')) ? (
+						<ClientsScreen employee={currentEmployee} />
 					) : activeScreen.screenKey === 'dashboard' ? (
 						<section className="dashboard-grid">
 							<article className="stat-card">

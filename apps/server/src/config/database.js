@@ -216,12 +216,14 @@ async function migratePrivilegeSchema(connection) {
         ['privileges', 'Privileges'],
         ['dashboard_privilege', 'Dashboard'],
         ['employees_privilege', 'Employees'],
-        ['client_privilege', 'Customers'],
+        ['client_privilege', 'Clients'],
         ['assignments_privilege', 'Assignments'],
         ['reports_privilege', 'Reports'],
         ['passwordRest_privilege', 'Password Reset'],
         ['add_employee_privilege', 'Add Employee'],
         ['edit_employee_privilege', 'Edit Employee'],
+        ['client_add_privilage', 'Add Client'],
+        ['client_edit_privilage', 'Edit Client'],
     ];
 
     for (const [actionCode, actionName] of actionNames) {
@@ -238,6 +240,35 @@ async function migratePrivilegeSchema(connection) {
         `UPDATE dj_privileged_action
          SET action_name = REPLACE(REPLACE(COALESCE(user_level, action_code), '_', ' '), 'privilege', 'Privilege')
          WHERE action_name IS NULL OR action_name = ''`
+    );
+
+    await connection.query(
+        `UPDATE dj_privileged_action
+         SET action_name = 'Clients'
+         WHERE action_code = 'client_privilege'`
+    );
+
+    const clientActions = [
+        ['client_add_privilage', 'Add Client'],
+        ['client_edit_privilage', 'Edit Client'],
+    ];
+
+    for (const [actionCode, actionName] of clientActions) {
+        await connection.query(
+            `INSERT INTO dj_privileged_action (action_code, action_name, user_level)
+             VALUES (?, ?, NULL)
+             ON DUPLICATE KEY UPDATE action_name = VALUES(action_name)`,
+            [actionCode, actionName]
+        );
+    }
+
+    await connection.query(
+        `INSERT INTO dj_privileged_employee_group (action_id, customer_group_id, customer_group)
+         SELECT pa.id, g.id, g.group_name
+         FROM dj_privileged_action pa
+         INNER JOIN dj_employee_group g ON g.group_name = 'IT wing'
+         WHERE pa.action_code IN ('client_add_privilage', 'client_edit_privilage')
+         ON DUPLICATE KEY UPDATE customer_group = VALUES(customer_group)`
     );
 
     const employeeContacts = [

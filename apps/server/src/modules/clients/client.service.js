@@ -118,6 +118,62 @@ async function listClients(query, employee) {
     };
 }
 
+async function listAdminClients({ page = 1, pageSize = 5, search = '' } = {}) {
+    const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
+    const total = await clientModel.countAdminClients(search);
+    const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+    const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+    const rows = await clientModel.listAdminClients({
+        search,
+        limit: safePageSize,
+        offset: (safePage - 1) * safePageSize,
+    });
+
+    return {
+        clients: rows.map(toPublicClient),
+        page: safePage,
+        pageSize: safePageSize,
+        total,
+        totalPages,
+    };
+}
+
+async function getAdminClient(clientId) {
+    const client = await clientModel.findClientById(clientId);
+    if (!client) {
+        throw httpError('Client not found.', 404);
+    }
+    return toPublicClient(client);
+}
+
+async function createClient(payload) {
+    if (await clientModel.findClientByEmail(payload.email)) {
+        throw httpError('Mail ID already exists.', 400);
+    }
+
+    const clientId = await clientModel.createClient(payload);
+    return {
+        client: toPublicClient(await clientModel.findClientById(clientId)),
+    };
+}
+
+async function updateClient(clientId, payload) {
+    const client = await clientModel.findClientById(clientId);
+    if (!client) {
+        throw httpError('Client not found.', 404);
+    }
+
+    const existing = await clientModel.findClientByEmail(payload.email);
+    if (existing && Number(existing.client_id) !== Number(clientId)) {
+        throw httpError('Mail ID already exists.', 400);
+    }
+
+    await clientModel.updateClient(clientId, payload);
+    return {
+        client: toPublicClient(await clientModel.findClientById(clientId)),
+    };
+}
+
 function assertVisitEmployee(employee, employeeId) {
     if (Number(employee?.employeeId) !== Number(employeeId)) {
         throw httpError('Employee id does not match the signed-in employee.', 403);
@@ -282,6 +338,10 @@ async function endClientVisit(clientId, employeeId, employee, visitProof) {
 module.exports = {
     getDashboard,
     listClients,
+    listAdminClients,
+    getAdminClient,
+    createClient,
+    updateClient,
     getClientById,
     startClientVisit,
     endClientVisit,

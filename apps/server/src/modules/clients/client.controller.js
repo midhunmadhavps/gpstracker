@@ -1,5 +1,5 @@
 const clientService = require('./client.service');
-const { validateClientId, validateEmployeeId, validateListQuery, validateVisitId, validateVisitLocation, validateLocationPoint, validateVisitProof } = require('./client.validation');
+const { validateClientId, validateEmployeeId, validateListQuery, validateVisitId, validateVisitLocation, validateLocationPoint, validateVisitProof, validateClientPayload, validateClientUpdatePayload } = require('./client.validation');
 const { toVisitProofPath } = require('./visitProof.upload');
 
 function sendError(res, error, next) {
@@ -30,6 +30,15 @@ async function listClients(req, res, next) {
             });
         }
 
+        if (req.clientApp === 'web') {
+            const data = await clientService.listAdminClients({
+                page: req.query.page,
+                pageSize: req.query.pageSize,
+                search: validation.value.search,
+            });
+            return res.status(200).json(data);
+        }
+
         const data = await clientService.listClients(validation.value, req.employee);
         return res.status(200).json(data);
     } catch (error) {
@@ -48,7 +57,9 @@ async function getClient(req, res, next) {
             });
         }
 
-        const client = await clientService.getClientById(validation.value, req.employee);
+        const client = req.clientApp === 'web'
+            ? await clientService.getAdminClient(validation.value)
+            : await clientService.getClientById(validation.value, req.employee);
         return res.status(200).json({ client });
     } catch (error) {
         return sendError(res, error, next);
@@ -184,10 +195,60 @@ async function listVisitTrail(req, res, next) {
     }
 }
 
+async function createClient(req, res, next) {
+    try {
+        const validation = validateClientPayload(req.body);
+        if (!validation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: validation.errors,
+            });
+        }
+
+        const data = await clientService.createClient(validation.value);
+        return res.status(201).json({
+            message: 'Client created.',
+            ...data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function updateClient(req, res, next) {
+    try {
+        const clientValidation = validateClientId(req.params.clientId);
+        if (!clientValidation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: clientValidation.errors,
+            });
+        }
+
+        const validation = validateClientUpdatePayload(req.body);
+        if (!validation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: validation.errors,
+            });
+        }
+
+        const data = await clientService.updateClient(clientValidation.value, validation.value);
+        return res.status(200).json({
+            message: 'Client updated.',
+            ...data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 module.exports = {
     getDashboard,
     listClients,
     getClient,
+    createClient,
+    updateClient,
     startVisit,
     endVisit,
     listOpenVisits,

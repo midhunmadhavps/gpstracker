@@ -155,6 +155,64 @@ function validateVisitProof(file) {
     };
 }
 
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+
+function readClientFields(body = {}) {
+    return {
+        clientName: typeof body.clientName === 'string' ? body.clientName.trim() : '',
+        email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : '',
+        phone: typeof body.phone === 'string' ? body.phone.trim() : '',
+        companyName: typeof body.companyName === 'string' ? body.companyName.trim() : '',
+        address: typeof body.address === 'string' ? body.address.trim() : '',
+    };
+}
+
+function validateCommonClientFields(fields) {
+    const errors = [];
+
+    if (!fields.clientName) {
+        errors.push('Client name is required.');
+    }
+
+    if (!fields.email) {
+        errors.push('Mail ID is required.');
+    } else if (!EMAIL_PATTERN.test(fields.email)) {
+        errors.push('Enter a valid mail ID.');
+    }
+
+    return errors;
+}
+
+function validateClientPayload(body = {}) {
+    const fields = readClientFields(body);
+    const errors = validateCommonClientFields(fields);
+
+    return {
+        isValid: errors.length === 0,
+        errors,
+        value: fields,
+    };
+}
+
+function validateClientUpdatePayload(body = {}) {
+    const fields = readClientFields(body);
+    const isActive = typeof body.isActive === 'boolean' ? body.isActive : null;
+    const errors = validateCommonClientFields(fields);
+
+    if (isActive === null) {
+        errors.push('Active status is required.');
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors,
+        value: {
+            ...fields,
+            isActive,
+        },
+    };
+}
+
 module.exports = {
     validateClientId,
     validateEmployeeId,
@@ -163,4 +221,6 @@ module.exports = {
     validateVisitLocation,
     validateLocationPoint,
     validateVisitProof,
+    validateClientPayload,
+    validateClientUpdatePayload,
 };
