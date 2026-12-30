@@ -326,17 +326,17 @@ async function findClientByEmail(email) {
     return rows[0] || null;
 }
 
-async function createClient({ clientName, email, phone, companyName, address }) {
+async function createClient({ clientName, email, phone, companyName, address, locationLink }) {
     const [result] = await pool.execute(
         `INSERT INTO dj_clients
-            (client_name, email, phone, company_name, address, is_active)
-         VALUES (?, ?, ?, ?, ?, TRUE)`,
-        [clientName, email, phone || null, companyName || null, address || null]
+            (client_name, email, phone, company_name, address, location_link, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, TRUE)`,
+        [clientName, email, phone || null, companyName || null, address || null, locationLink || null]
     );
     return result.insertId;
 }
 
-async function updateClient(clientId, { clientName, email, phone, companyName, address, isActive }) {
+async function updateClient(clientId, { clientName, email, phone, companyName, address, locationLink, isActive }) {
     await pool.execute(
         `UPDATE dj_clients
          SET client_name = ?,
@@ -344,9 +344,10 @@ async function updateClient(clientId, { clientName, email, phone, companyName, a
              phone = ?,
              company_name = ?,
              address = ?,
+             location_link = ?,
              is_active = ?
          WHERE client_id = ?`,
-        [clientName, email, phone || null, companyName || null, address || null, isActive, clientId]
+        [clientName, email, phone || null, companyName || null, address || null, locationLink || null, isActive, clientId]
     );
 }
 

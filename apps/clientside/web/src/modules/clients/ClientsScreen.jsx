@@ -12,6 +12,7 @@ const emptyForm = {
 	phone: '',
 	companyName: '',
 	address: '',
+	locationLink: '',
 	isActive: true,
 };
 
@@ -112,6 +113,7 @@ export default function ClientsScreen({ employee }) {
 			phone: item.phone || '',
 			companyName: item.companyName || '',
 			address: item.address || '',
+			locationLink: item.locationLink || '',
 			isActive: Boolean(item.isActive),
 		});
 		setShowForm(true);
@@ -157,6 +159,11 @@ export default function ClientsScreen({ employee }) {
 			return;
 		}
 
+		if (form.locationLink.trim() && !/^https?:\/\/\S+$/i.test(form.locationLink.trim())) {
+			showError('Location link must start with http:// or https://.');
+			return;
+		}
+
 		setIsSaving(true);
 		try {
 			if (formMode === 'edit') {
@@ -166,6 +173,7 @@ export default function ClientsScreen({ employee }) {
 					phone: form.phone.trim(),
 					companyName: form.companyName.trim(),
 					address: form.address.trim(),
+					locationLink: form.locationLink.trim(),
 					isActive: Boolean(form.isActive),
 				});
 				await loadClients(page, query);
@@ -178,6 +186,7 @@ export default function ClientsScreen({ employee }) {
 							phone: form.phone.trim(),
 							companyName: form.companyName.trim(),
 							address: form.address.trim(),
+							locationLink: form.locationLink.trim(),
 							isActive: Boolean(form.isActive),
 						}
 						: current
@@ -194,6 +203,7 @@ export default function ClientsScreen({ employee }) {
 				phone: form.phone.trim(),
 				companyName: form.companyName.trim(),
 				address: form.address.trim(),
+				locationLink: form.locationLink.trim(),
 			});
 			await loadClients(1, query);
 			setPage(1);
@@ -262,6 +272,15 @@ export default function ClientsScreen({ employee }) {
 							onChange={(event) => updateField('address', event.target.value)}
 						/>
 					</label>
+					<label>
+						Location link
+						<input
+							type="url"
+							value={form.locationLink}
+							onChange={(event) => updateField('locationLink', event.target.value)}
+							placeholder="https://maps.google.com/?q=..."
+						/>
+					</label>
 					{formMode === 'edit' ? (
 						<label>
 							Active
@@ -294,6 +313,7 @@ export default function ClientsScreen({ employee }) {
 			{ label: 'Number', value: displayValue(viewClient.phone) },
 			{ label: 'Company', value: displayValue(viewClient.companyName) },
 			{ label: 'Address', value: displayValue(viewClient.address) },
+			{ label: 'Location link', value: displayValue(viewClient.locationLink) },
 		];
 
 		return (

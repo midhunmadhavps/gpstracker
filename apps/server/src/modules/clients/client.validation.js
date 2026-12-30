@@ -164,6 +164,7 @@ function readClientFields(body = {}) {
         phone: typeof body.phone === 'string' ? body.phone.trim() : '',
         companyName: typeof body.companyName === 'string' ? body.companyName.trim() : '',
         address: typeof body.address === 'string' ? body.address.trim() : '',
+        locationLink: typeof body.locationLink === 'string' ? body.locationLink.trim() : '',
     };
 }
 
@@ -178,6 +179,12 @@ function validateCommonClientFields(fields) {
         errors.push('Mail ID is required.');
     } else if (!EMAIL_PATTERN.test(fields.email)) {
         errors.push('Enter a valid mail ID.');
+    }
+
+    if (fields.locationLink.length > 500) {
+        errors.push('Location link must be 500 characters or fewer.');
+    } else if (fields.locationLink && !/^https?:\/\/\S+$/i.test(fields.locationLink)) {
+        errors.push('Location link must start with http:// or https://.');
     }
 
     return errors;
