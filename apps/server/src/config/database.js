@@ -67,6 +67,7 @@ async function initializeDatabase() {
             );
         }
 
+        await migratePrivilegeTableNames(connection);
         await migratePrivilegeSchema(connection);
         await migrateClientSchema(connection);
         await seedDepartmentCatalog(connection);
@@ -183,6 +184,112 @@ async function migrateClientSchema(connection) {
 
     await addColumn(connection, 'dj_clients_visit_history', 'latitude', 'DECIMAL(10, 7) NULL AFTER visit_proof');
     await addColumn(connection, 'dj_clients_visit_history', 'longitude', 'DECIMAL(10, 7) NULL AFTER latitude');
+}
+
+async function copyPrivilegeRows(connection, fromTable, toTable, columnMap, updateColumn) {
+    const selectColumns = columnMap.map(([fromColumn]) => fromColumn).join(', ');
+    const insertColumns = columnMap.map(([, toColumn]) => toColumn).join(', ');
+    await connection.query(
+        `INSERT INTO ${toTable} (${insertColumns})
+         SELECT ${selectColumns}
+         FROM ${fromTable}
+         ON DUPLICATE KEY UPDATE ${updateColumn} = VALUES(${updateColumn})`
+    );
+}
+
+async function migratePrivilegeTableNames(connection) {
+    if (await tableExists(connection, 'dj_privileged_employee_group')) {
+        if (!(await tableExists(connection, 'dj_privileged_department'))) {
+            await connection.query(
+                'RENAME TABLE dj_privileged_employee_group TO dj_privileged_department'
+            );
+        } else {
+            const sourceIdColumn = await columnExists(connection, 'dj_privileged_employee_group', 'department_id')
+                ? 'department_id'
+                : 'customer_group_id';
+            const sourceNameColumn = await columnExists(connection, 'dj_privileged_employee_group', 'department')
+                ? 'department'
+                : 'customer_group';
+            await copyPrivilegeRows(
+                connection,
+                'dj_privileged_employee_group',
+                'dj_privileged_department',
+                [
+                    ['action_id', 'action_id'],
+                    [sourceIdColumn, 'department_id'],
+                    [sourceNameColumn, 'department'],
+                    ['created_at', 'created_at'],
+                ],
+                'department'
+            );
+            await connection.query('DROP TABLE dj_privileged_employee_group');
+        }
+    }
+
+    if (await tableExists(connection, 'dj_privileged_employee_group_users')) {
+        if (!(await tableExists(connection, 'dj_privileged_employees'))) {
+            await connection.query(
+                'RENAME TABLE dj_privileged_employee_group_users TO dj_privileged_employees'
+            );
+        } else {
+            const sourceEmployeeColumn = await columnExists(connection, 'dj_privileged_employee_group_users', 'employee_id')
+                ? 'employee_id'
+                : 'customer_id';
+            await copyPrivilegeRows(
+                connection,
+                'dj_privileged_employee_group_users',
+                'dj_privileged_employees',
+                [
+                    ['action_id', 'action_id'],
+                    [sourceEmployeeColumn, 'employee_id'],
+                    ['created_at', 'created_at'],
+                ],
+                'employee_id'
+            );
+            await connection.query('DROP TABLE dj_privileged_employee_group_users');
+        }
+    }
+
+    if (await tableExists(connection, 'dj_privileged_department')) {
+        if (await columnExists(connection, 'dj_privileged_department', 'customer_group_id')
+            && !(await columnExists(connection, 'dj_privileged_department', 'department_id'))) {
+            await connection.query(
+                'ALTER TABLE dj_privileged_department CHANGE customer_group_id department_id BIGINT UNSIGNED NOT NULL'
+            );
+        }
+        if (await columnExists(connection, 'dj_privileged_department', 'customer_group')
+            && !(await columnExists(connection, 'dj_privileged_department', 'department'))) {
+            await connection.query(
+                'ALTER TABLE dj_privileged_department CHANGE customer_group department VARCHAR(150) NOT NULL'
+            );
+        }
+    }
+
+    if (await tableExists(connection, 'dj_privileged_employees')
+        && await columnExists(connection, 'dj_privileged_employees', 'customer_id')
+        && !(await columnExists(connection, 'dj_privileged_employees', 'employee_id'))) {
+        await connection.query(
+            'ALTER TABLE dj_privileged_employees CHANGE customer_id employee_id BIGINT UNSIGNED NOT NULL'
+        );
+    }
+
+    if (await tableExists(connection, 'dj_privileged_designation')) {
+        await addColumn(connection, 'dj_privileged_designation', 'designation', 'VARCHAR(150) NULL AFTER designation_id');
+        await connection.query(
+            `UPDATE dj_privileged_designation pd
+             INNER JOIN dj_designation d ON d.id = pd.designation_id
+             SET pd.designation = d.designation_name
+             WHERE pd.designation IS NULL OR pd.designation = ''`
+        );
+        await connection.query(
+            `UPDATE dj_privileged_designation
+             SET designation = ''
+             WHERE designation IS NULL`
+        );
+        await connection.query(
+            'ALTER TABLE dj_privileged_designation MODIFY designation VARCHAR(150) NOT NULL'
+        );
+    }
 }
 
 async function migratePrivilegeSchema(connection) {
@@ -473,16 +580,16 @@ async function migrateEmployeeGroupToDepartments(connection) {
         }
 
         const [grants] = await connection.query(
-            `SELECT peg.id, peg.action_id, peg.customer_group_id, g.role_key
-             FROM dj_privileged_employee_group peg
-             LEFT JOIN dj_employee_group g ON g.id = peg.customer_group_id`
+            `SELECT peg.id, peg.action_id, peg.department_id, g.role_key
+             FROM dj_privileged_department peg
+             LEFT JOIN dj_employee_group g ON g.id = peg.department_id`
         );
 
         for (const grant of grants) {
             const departmentCode = departmentByRole[grant.role_key || ''];
             if (!departmentCode) {
                 await connection.query(
-                    'DELETE FROM dj_privileged_employee_group WHERE id = ?',
+                    'DELETE FROM dj_privileged_department WHERE id = ?',
                     [grant.id]
                 );
                 continue;
@@ -499,9 +606,9 @@ async function migrateEmployeeGroupToDepartments(connection) {
 
             const [existing] = await connection.query(
                 `SELECT id
-                 FROM dj_privileged_employee_group
+                 FROM dj_privileged_department
                  WHERE action_id = ?
-                   AND customer_group_id = ?
+                   AND department_id = ?
                    AND id <> ?
                  LIMIT 1`,
                 [grant.action_id, department.id, grant.id]
@@ -509,14 +616,14 @@ async function migrateEmployeeGroupToDepartments(connection) {
 
             if (existing.length) {
                 await connection.query(
-                    'DELETE FROM dj_privileged_employee_group WHERE id = ?',
+                    'DELETE FROM dj_privileged_department WHERE id = ?',
                     [grant.id]
                 );
             } else {
                 await connection.query(
-                    `UPDATE dj_privileged_employee_group
-                     SET customer_group_id = ?,
-                         customer_group = ?
+                    `UPDATE dj_privileged_department
+                     SET department_id = ?,
+                         department = ?
                      WHERE id = ?`,
                     [department.id, department.department_name, grant.id]
                 );
@@ -555,12 +662,12 @@ async function migrateEmployeeGroupToDepartments(connection) {
 
 async function grantItDepartmentPrivileges(connection) {
     await connection.query(
-        `INSERT INTO dj_privileged_employee_group (action_id, customer_group_id, customer_group)
+        `INSERT INTO dj_privileged_department (action_id, department_id, department)
          SELECT pa.id, d.id, d.department_name
          FROM dj_privileged_action pa
          INNER JOIN dj_department d ON d.department_code = 'IT'
          WHERE pa.action_code IN ('client_add_privilage', 'client_edit_privilage', 'configuration_privilage')
-         ON DUPLICATE KEY UPDATE customer_group = VALUES(customer_group)`
+         ON DUPLICATE KEY UPDATE department = VALUES(department)`
     );
 }
 

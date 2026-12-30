@@ -128,6 +128,25 @@ async function listGroupsForGrant() {
     };
 }
 
+function toPublicDesignation(row) {
+    return {
+        designationId: Number(row.designation_id || row.id),
+        designationName: row.designation_name || '',
+        designationCode: row.designation_code || '',
+        departmentId: row.department_id ? Number(row.department_id) : null,
+        departmentName: row.department_name || '',
+        alreadyAssigned: Boolean(row.already_assigned),
+    };
+}
+
+async function listDesignationsForGrant(actionId) {
+    await requireAction(actionId);
+    const rows = await privilegeModel.listDesignationsForGrant(actionId);
+    return {
+        designations: rows.map(toPublicDesignation),
+    };
+}
+
 async function createPrivilegeAction(payload) {
     if (await privilegeModel.findActionByCode(payload.actionCode)) {
         throw httpError('Action code already exists.', 400);
@@ -161,6 +180,8 @@ function toPublicEmployee(row) {
         email: row.email || '',
         groupId: row.group_id ? Number(row.group_id) : null,
         groupName: row.group_name || '',
+        designationId: row.designation_id ? Number(row.designation_id) : null,
+        designationName: row.designation_name || '',
         isActive: row.is_active !== 0 && row.is_active !== false,
         alreadyAssigned: Boolean(row.already_assigned),
     };
@@ -200,6 +221,31 @@ async function listAssignedGroups(actionId, { page = 1, pageSize = 5, search = '
             groupId: Number(row.group_id),
             groupName: row.group_name || '',
         })),
+        page: safePage,
+        pageSize: safePageSize,
+        total,
+        totalPages,
+    };
+}
+
+async function listAssignedDesignations(actionId, { page = 1, pageSize = 5, search = '' } = {}) {
+    const action = await requireAction(actionId);
+    const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
+    const safeSearch = String(search || '').trim();
+    const total = await privilegeModel.countAssignedDesignations(actionId, safeSearch);
+    const totalPages = Math.max(1, Math.ceil(total / safePageSize) || 1);
+    const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
+    const rows = total
+        ? await privilegeModel.listAssignedDesignations(actionId, {
+            search: safeSearch,
+            limit: safePageSize,
+            offset: (safePage - 1) * safePageSize,
+        })
+        : [];
+
+    return {
+        ...toPublicActionDetail(action),
+        designations: rows.map(toPublicDesignation),
         page: safePage,
         pageSize: safePageSize,
         total,
@@ -284,6 +330,33 @@ async function assignPrivilegeToGroups(actionId, groupIds) {
     };
 }
 
+async function assignPrivilegeToDesignations(actionId, designationIds) {
+    const action = await requireAction(actionId);
+    const grantedDesignations = [];
+
+    for (const designationId of designationIds) {
+        const designation = await privilegeModel.findDesignationForGrant(designationId);
+        if (
+            !designation
+            || designation.is_active === 0
+            || designation.is_active === false
+            || designation.department_active === 0
+            || designation.department_active === false
+        ) {
+            throw httpError('Select active designations.', 400);
+        }
+
+        await privilegeModel.createDesignationGrant(actionId, designation.id, designation.designation_name);
+        grantedDesignations.push(toPublicDesignation(designation));
+    }
+
+    return {
+        actionId: Number(action.id),
+        actionName: action.action_name || action.action_code,
+        grantedDesignations,
+    };
+}
+
 async function assignPrivilegeToEmployees(actionId, employeeIds) {
     const action = await requireAction(actionId);
     const grantedEmployees = [];
@@ -326,7 +399,27 @@ async function deletePrivilegeGroupGrant(actionId, groupId) {
         actionId: Number(action.id),
         actionName: action.action_name || action.action_code,
         groupId: Number(group.id),
-        groupName: group.group_name || grant.customer_group,
+        groupName: group.group_name || grant.department,
+    };
+}
+
+async function deletePrivilegeDesignationGrant(actionId, designationId) {
+    const action = await requireAction(actionId);
+    const designation = await privilegeModel.findDesignationForGrant(designationId);
+    if (!designation) {
+        throw httpError('Designation not found.', 404);
+    }
+
+    const grant = await privilegeModel.findDesignationGrant(actionId, designationId);
+    if (!grant) {
+        throw httpError('Designation privilege entry not found.', 404);
+    }
+
+    await privilegeModel.deleteDesignationGrant(actionId, designationId);
+    return {
+        actionId: Number(action.id),
+        actionName: action.action_name || action.action_code,
+        ...toPublicDesignation(designation),
     };
 }
 
@@ -376,14 +469,18 @@ module.exports = {
     getAccessForEmployee,
     listPrivilegeActions,
     listGroupsForGrant,
+    listDesignationsForGrant,
     createPrivilegeAction,
     getPrivilegeActionDetail,
     listAssignedGroups,
+    listAssignedDesignations,
     listCustomEmployees,
     listEmployeesForGrant,
     assignPrivilegeToGroups,
+    assignPrivilegeToDesignations,
     assignPrivilegeToEmployees,
     deletePrivilegeGroupGrant,
+    deletePrivilegeDesignationGrant,
     deletePrivilegeEmployeeGrant,
     deletePrivilegeAction,
 };

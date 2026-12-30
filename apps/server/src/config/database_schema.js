@@ -69,32 +69,49 @@ const tableStatements = [
         UNIQUE KEY uq_dj_privileged_action_code (action_code)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    // 4. Customer Group Action Mapping
-    `CREATE TABLE IF NOT EXISTS dj_privileged_employee_group (
+    // 4. Department privilege mapping
+    `CREATE TABLE IF NOT EXISTS dj_privileged_department (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         action_id BIGINT UNSIGNED NOT NULL,
-        customer_group_id BIGINT UNSIGNED NOT NULL,
-        customer_group VARCHAR(150) NOT NULL,
+        department_id BIGINT UNSIGNED NOT NULL,
+        department VARCHAR(150) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
-        UNIQUE KEY uq_dj_privileged_customer_group_action
-            (action_id, customer_group_id),
-        CONSTRAINT fk_dj_privileged_group_action
+        UNIQUE KEY uq_dj_privileged_department_action
+            (action_id, department_id),
+        CONSTRAINT fk_dj_privileged_department_action
             FOREIGN KEY (action_id)
             REFERENCES dj_privileged_action (id)
             ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 
-    // 5. Customer Action Mapping
-    `CREATE TABLE IF NOT EXISTS dj_privileged_employee_group_users (
+    // 4b. Designation privilege mapping
+    `CREATE TABLE IF NOT EXISTS dj_privileged_designation (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         action_id BIGINT UNSIGNED NOT NULL,
-        customer_id BIGINT UNSIGNED NOT NULL,
+        designation_id BIGINT UNSIGNED NOT NULL,
+        designation VARCHAR(150) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
-        UNIQUE KEY uq_dj_privileged_customer_action
-            (action_id, customer_id),
-        CONSTRAINT fk_dj_privileged_user_action
+        UNIQUE KEY uq_dj_privileged_designation_action
+            (action_id, designation_id),
+        KEY idx_dj_privileged_designation (designation_id),
+        CONSTRAINT fk_dj_privileged_designation_action
+            FOREIGN KEY (action_id)
+            REFERENCES dj_privileged_action (id)
+            ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+    // 5. Employee privilege mapping
+    `CREATE TABLE IF NOT EXISTS dj_privileged_employees (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        action_id BIGINT UNSIGNED NOT NULL,
+        employee_id BIGINT UNSIGNED NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_dj_privileged_employee_action
+            (action_id, employee_id),
+        CONSTRAINT fk_dj_privileged_employees_action
             FOREIGN KEY (action_id)
             REFERENCES dj_privileged_action (id)
             ON DELETE CASCADE

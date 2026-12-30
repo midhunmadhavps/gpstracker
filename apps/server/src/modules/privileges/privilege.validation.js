@@ -43,6 +43,24 @@ function validateAssignPrivilegePayload(body = {}) {
     };
 }
 
+function validateAssignDesignationPrivilegePayload(body = {}) {
+    const rawIds = Array.isArray(body.designationIds) ? body.designationIds : [];
+    const designationIds = [...new Set(rawIds.map((value) => Number(value)).filter((value) => value > 0))];
+    const errors = [];
+
+    if (!designationIds.length) {
+        errors.push('Select at least one designation.');
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors,
+        value: {
+            designationIds,
+        },
+    };
+}
+
 function validateAssignCustomPrivilegePayload(body = {}) {
     const rawIds = Array.isArray(body.employeeIds) ? body.employeeIds : [];
     const employeeIds = [...new Set(rawIds.map((value) => Number(value)).filter((value) => value > 0))];
@@ -64,5 +82,6 @@ function validateAssignCustomPrivilegePayload(body = {}) {
 module.exports = {
     validatePrivilegePayload,
     validateAssignPrivilegePayload,
+    validateAssignDesignationPrivilegePayload,
     validateAssignCustomPrivilegePayload,
 };

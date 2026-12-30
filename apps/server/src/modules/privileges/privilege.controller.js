@@ -2,6 +2,7 @@ const privilegeService = require('./privilege.service');
 const {
     validatePrivilegePayload,
     validateAssignPrivilegePayload,
+    validateAssignDesignationPrivilegePayload,
     validateAssignCustomPrivilegePayload,
 } = require('./privilege.validation');
 
@@ -28,6 +29,20 @@ async function listPrivilegeActions(req, res, next) {
 async function listGroupsForGrant(req, res, next) {
     try {
         const data = await privilegeService.listGroupsForGrant();
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function listDesignationsForGrant(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const data = await privilegeService.listDesignationsForGrant(actionId);
         return res.status(200).json(data);
     } catch (error) {
         return sendError(res, error, next);
@@ -99,6 +114,24 @@ async function listAssignedGroups(req, res, next) {
     }
 }
 
+async function listAssignedDesignations(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const data = await privilegeService.listAssignedDesignations(actionId, {
+            page: req.query.page,
+            pageSize: req.query.pageSize,
+            search: readSearch(req),
+        });
+        return res.status(200).json(data);
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 async function listCustomEmployees(req, res, next) {
     try {
         const actionId = readActionId(req, res);
@@ -160,6 +193,31 @@ async function assignPrivilegeToGroups(req, res, next) {
     }
 }
 
+async function assignPrivilegeToDesignations(req, res, next) {
+    try {
+        const actionId = readActionId(req, res);
+        if (!actionId) {
+            return undefined;
+        }
+
+        const validation = validateAssignDesignationPrivilegePayload(req.body);
+        if (!validation.isValid) {
+            return res.status(400).json({
+                message: 'Validation failed.',
+                errors: validation.errors,
+            });
+        }
+
+        const data = await privilegeService.assignPrivilegeToDesignations(actionId, validation.value.designationIds);
+        return res.status(200).json({
+            message: 'Designation privilege assigned.',
+            grant: data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
 async function assignPrivilegeToEmployees(req, res, next) {
     try {
         const actionId = readActionId(req, res);
@@ -196,6 +254,24 @@ async function deletePrivilegeGroupGrant(req, res, next) {
         const data = await privilegeService.deletePrivilegeGroupGrant(actionId, groupId);
         return res.status(200).json({
             message: 'Privilege group entry deleted.',
+            grant: data,
+        });
+    } catch (error) {
+        return sendError(res, error, next);
+    }
+}
+
+async function deletePrivilegeDesignationGrant(req, res, next) {
+    try {
+        const actionId = Number(req.params.actionId);
+        const designationId = Number(req.params.designationId);
+        if (!actionId || !designationId) {
+            return res.status(400).json({ message: 'Privilege ID and designation ID are required.' });
+        }
+
+        const data = await privilegeService.deletePrivilegeDesignationGrant(actionId, designationId);
+        return res.status(200).json({
+            message: 'Designation privilege entry deleted.',
             grant: data,
         });
     } catch (error) {
@@ -241,14 +317,18 @@ async function deletePrivilegeAction(req, res, next) {
 module.exports = {
     listPrivilegeActions,
     listGroupsForGrant,
+    listDesignationsForGrant,
     createPrivilegeAction,
     getPrivilegeActionDetail,
     listAssignedGroups,
+    listAssignedDesignations,
     listCustomEmployees,
     listEmployeesForGrant,
     assignPrivilegeToGroups,
+    assignPrivilegeToDesignations,
     assignPrivilegeToEmployees,
     deletePrivilegeGroupGrant,
+    deletePrivilegeDesignationGrant,
     deletePrivilegeEmployeeGrant,
     deletePrivilegeAction,
 };

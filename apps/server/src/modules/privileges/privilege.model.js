@@ -89,6 +89,45 @@ async function findGroupForGrant(groupId) {
     return rows[0] || null;
 }
 
+async function listDesignationsForGrant(actionId) {
+    const [rows] = await pool.execute(
+        `SELECT
+            d.id,
+            d.designation_name,
+            d.designation_code,
+            dept.id AS department_id,
+            dept.department_name,
+            CASE WHEN pd.id IS NULL THEN 0 ELSE 1 END AS already_assigned
+         FROM dj_designation d
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         LEFT JOIN dj_privileged_designation pd
+            ON pd.designation_id = d.id AND pd.action_id = ?
+         WHERE d.status = 1 AND dept.status = 1
+         ORDER BY dept.department_name ASC, d.designation_name ASC, d.id ASC`,
+        [actionId]
+    );
+    return rows;
+}
+
+async function findDesignationForGrant(designationId) {
+    const [rows] = await pool.execute(
+        `SELECT
+            d.id,
+            d.designation_name,
+            d.designation_code,
+            d.status AS is_active,
+            dept.id AS department_id,
+            dept.department_name,
+            dept.status AS department_active
+         FROM dj_designation d
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         WHERE d.id = ?
+         LIMIT 1`,
+        [designationId]
+    );
+    return rows[0] || null;
+}
+
 async function findEmployeeForGrant(employeeId) {
     const [rows] = await pool.execute(
         `SELECT
@@ -122,11 +161,15 @@ async function deleteActionAndGroupGrants(actionId) {
     try {
         await connection.beginTransaction();
         const [groupResult] = await connection.execute(
-            'DELETE FROM dj_privileged_employee_group WHERE action_id = ?',
+            'DELETE FROM dj_privileged_department WHERE action_id = ?',
             [actionId]
         );
         await connection.execute(
-            'DELETE FROM dj_privileged_employee_group_users WHERE action_id = ?',
+            'DELETE FROM dj_privileged_employees WHERE action_id = ?',
+            [actionId]
+        );
+        await connection.execute(
+            'DELETE FROM dj_privileged_designation WHERE action_id = ?',
             [actionId]
         );
         await connection.execute(
@@ -159,8 +202,8 @@ async function countAssignedGroups(actionId, search = '') {
     const filter = assignedGroupSearch(actionId, search);
     const [rows] = await pool.execute(
         `SELECT COUNT(*) AS total
-         FROM dj_privileged_employee_group peg
-         INNER JOIN dj_department dept ON dept.id = peg.customer_group_id
+         FROM dj_privileged_department peg
+         INNER JOIN dj_department dept ON dept.id = peg.department_id
          ${filter.sql}`,
         filter.params
     );
@@ -175,8 +218,8 @@ async function listAssignedGroups(actionId, { search = '', limit = 5, offset = 0
         `SELECT
             dept.id AS group_id,
             dept.department_name AS group_name
-         FROM dj_privileged_employee_group peg
-         INNER JOIN dj_department dept ON dept.id = peg.customer_group_id
+         FROM dj_privileged_department peg
+         INNER JOIN dj_department dept ON dept.id = peg.department_id
          ${filter.sql}
          ORDER BY dept.department_name ASC, dept.id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
@@ -191,8 +234,8 @@ function customEmployeeSearch(actionId, search) {
 
     if (search) {
         const like = `%${search}%`;
-        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR dept.department_name LIKE ?)';
-        params.push(like, like, like);
+        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR dept.department_name LIKE ? OR des.designation_name LIKE ?)';
+        params.push(like, like, like, like);
     }
 
     return { sql, params };
@@ -202,9 +245,10 @@ async function countCustomEmployees(actionId, search = '') {
     const filter = customEmployeeSearch(actionId, search);
     const [rows] = await pool.execute(
         `SELECT COUNT(*) AS total
-         FROM dj_privileged_employee_group_users pegu
-         INNER JOIN dj_employee e ON e.employee_id = pegu.customer_id
+         FROM dj_privileged_employees pegu
+         INNER JOIN dj_employee e ON e.employee_id = pegu.employee_id
          LEFT JOIN dj_department dept ON dept.id = e.department_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          ${filter.sql}`,
         filter.params
     );
@@ -222,10 +266,13 @@ async function listCustomEmployees(actionId, { search = '', limit = 5, offset = 
             e.email,
             e.is_active,
             dept.id AS group_id,
-            dept.department_name AS group_name
-         FROM dj_privileged_employee_group_users pegu
-         INNER JOIN dj_employee e ON e.employee_id = pegu.customer_id
+            dept.department_name AS group_name,
+            des.id AS designation_id,
+            des.designation_name
+         FROM dj_privileged_employees pegu
+         INNER JOIN dj_employee e ON e.employee_id = pegu.employee_id
          LEFT JOIN dj_department dept ON dept.id = e.department_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          ${filter.sql}
          ORDER BY e.name ASC, e.employee_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
@@ -240,8 +287,8 @@ function grantEmployeeSearch(search) {
 
     if (search) {
         const like = `%${search}%`;
-        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR dept.department_name LIKE ?)';
-        params.push(like, like, like);
+        sql += ' AND (e.name LIKE ? OR e.email LIKE ? OR dept.department_name LIKE ? OR des.designation_name LIKE ?)';
+        params.push(like, like, like, like);
     }
 
     return { sql, params };
@@ -253,6 +300,7 @@ async function countEmployeesForGrant(search = '') {
         `SELECT COUNT(*) AS total
          FROM dj_employee e
          LEFT JOIN dj_department dept ON dept.id = e.department_id
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
          ${filter.sql}`,
         filter.params
     );
@@ -270,11 +318,14 @@ async function listEmployeesForGrant(actionId, { search = '', limit = 5, offset 
             e.email,
             dept.id AS group_id,
             dept.department_name AS group_name,
+            des.id AS designation_id,
+            des.designation_name,
             CASE WHEN pegu.id IS NULL THEN 0 ELSE 1 END AS already_assigned
          FROM dj_employee e
          LEFT JOIN dj_department dept ON dept.id = e.department_id
-         LEFT JOIN dj_privileged_employee_group_users pegu
-            ON pegu.customer_id = e.employee_id AND pegu.action_id = ?
+         LEFT JOIN dj_designation des ON des.id = e.designation_id
+         LEFT JOIN dj_privileged_employees pegu
+            ON pegu.employee_id = e.employee_id AND pegu.action_id = ?
          ${filter.sql}
          ORDER BY e.name ASC, e.employee_id ASC
          LIMIT ${safeLimit} OFFSET ${safeOffset}`,
@@ -285,19 +336,19 @@ async function listEmployeesForGrant(actionId, { search = '', limit = 5, offset 
 
 async function createGroupGrant(actionId, groupId, groupName) {
     await pool.execute(
-        `INSERT INTO dj_privileged_employee_group
-            (action_id, customer_group_id, customer_group)
+        `INSERT INTO dj_privileged_department
+            (action_id, department_id, department)
          VALUES (?, ?, ?)
-         ON DUPLICATE KEY UPDATE customer_group = VALUES(customer_group)`,
+         ON DUPLICATE KEY UPDATE department = VALUES(department)`,
         [actionId, groupId, groupName]
     );
 }
 
 async function findGroupGrant(actionId, groupId) {
     const [rows] = await pool.execute(
-        `SELECT id, action_id, customer_group_id, customer_group
-         FROM dj_privileged_employee_group
-         WHERE action_id = ? AND customer_group_id = ?
+        `SELECT id, action_id, department_id, department
+         FROM dj_privileged_department
+         WHERE action_id = ? AND department_id = ?
          LIMIT 1`,
         [actionId, groupId]
     );
@@ -306,8 +357,8 @@ async function findGroupGrant(actionId, groupId) {
 
 async function deleteGroupGrant(actionId, groupId) {
     const [result] = await pool.execute(
-        `DELETE FROM dj_privileged_employee_group
-         WHERE action_id = ? AND customer_group_id = ?`,
+        `DELETE FROM dj_privileged_department
+         WHERE action_id = ? AND department_id = ?`,
         [actionId, groupId]
     );
     return Number(result.affectedRows || 0);
@@ -315,18 +366,18 @@ async function deleteGroupGrant(actionId, groupId) {
 
 async function createUserGrant(actionId, employeeId) {
     await pool.execute(
-        `INSERT INTO dj_privileged_employee_group_users (action_id, customer_id)
+        `INSERT INTO dj_privileged_employees (action_id, employee_id)
          VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE customer_id = VALUES(customer_id)`,
+         ON DUPLICATE KEY UPDATE employee_id = VALUES(employee_id)`,
         [actionId, employeeId]
     );
 }
 
 async function findUserGrant(actionId, employeeId) {
     const [rows] = await pool.execute(
-        `SELECT id, action_id, customer_id
-         FROM dj_privileged_employee_group_users
-         WHERE action_id = ? AND customer_id = ?
+        `SELECT id, action_id, employee_id
+         FROM dj_privileged_employees
+         WHERE action_id = ? AND employee_id = ?
          LIMIT 1`,
         [actionId, employeeId]
     );
@@ -335,9 +386,86 @@ async function findUserGrant(actionId, employeeId) {
 
 async function deleteUserGrant(actionId, employeeId) {
     const [result] = await pool.execute(
-        `DELETE FROM dj_privileged_employee_group_users
-         WHERE action_id = ? AND customer_id = ?`,
+        `DELETE FROM dj_privileged_employees
+         WHERE action_id = ? AND employee_id = ?`,
         [actionId, employeeId]
+    );
+    return Number(result.affectedRows || 0);
+}
+
+function assignedDesignationSearch(actionId, search) {
+    const params = [actionId];
+    let sql = 'WHERE pd.action_id = ?';
+
+    if (search) {
+        const like = `%${search}%`;
+        sql += ' AND (d.designation_name LIKE ? OR d.designation_code LIKE ? OR dept.department_name LIKE ?)';
+        params.push(like, like, like);
+    }
+
+    return { sql, params };
+}
+
+async function countAssignedDesignations(actionId, search = '') {
+    const filter = assignedDesignationSearch(actionId, search);
+    const [rows] = await pool.execute(
+        `SELECT COUNT(*) AS total
+         FROM dj_privileged_designation pd
+         INNER JOIN dj_designation d ON d.id = pd.designation_id
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         ${filter.sql}`,
+        filter.params
+    );
+    return Number(rows[0]?.total || 0);
+}
+
+async function listAssignedDesignations(actionId, { search = '', limit = 5, offset = 0 } = {}) {
+    const filter = assignedDesignationSearch(actionId, search);
+    const safeLimit = Math.max(1, Number(limit) || 5);
+    const safeOffset = Math.max(0, Number(offset) || 0);
+    const [rows] = await pool.query(
+        `SELECT
+            d.id AS designation_id,
+            d.designation_name,
+            d.designation_code,
+            dept.id AS department_id,
+            dept.department_name
+         FROM dj_privileged_designation pd
+         INNER JOIN dj_designation d ON d.id = pd.designation_id
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         ${filter.sql}
+         ORDER BY dept.department_name ASC, d.designation_name ASC, d.id ASC
+         LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+        filter.params
+    );
+    return rows;
+}
+
+async function createDesignationGrant(actionId, designationId, designationName) {
+    await pool.execute(
+        `INSERT INTO dj_privileged_designation (action_id, designation_id, designation)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE designation = VALUES(designation)`,
+        [actionId, designationId, designationName]
+    );
+}
+
+async function findDesignationGrant(actionId, designationId) {
+    const [rows] = await pool.execute(
+        `SELECT id, action_id, designation_id, designation
+         FROM dj_privileged_designation
+         WHERE action_id = ? AND designation_id = ?
+         LIMIT 1`,
+        [actionId, designationId]
+    );
+    return rows[0] || null;
+}
+
+async function deleteDesignationGrant(actionId, designationId) {
+    const [result] = await pool.execute(
+        `DELETE FROM dj_privileged_designation
+         WHERE action_id = ? AND designation_id = ?`,
+        [actionId, designationId]
     );
     return Number(result.affectedRows || 0);
 }
@@ -356,17 +484,26 @@ async function listAccessForEmployee(employeeId) {
          FROM dj_employee e
          LEFT JOIN dj_department dept ON dept.id = e.department_id
          LEFT JOIN (
-            SELECT action_id, customer_group_id AS group_id
-            FROM dj_privileged_employee_group
+            SELECT action_id
+            FROM dj_privileged_department
+            WHERE department_id = (
+                SELECT department_id FROM dj_employee WHERE employee_id = ? LIMIT 1
+            )
             UNION
-            SELECT action_id, NULL AS group_id
-            FROM dj_privileged_employee_group_users
-            WHERE customer_id = ?
-         ) grants ON grants.group_id = dept.id OR grants.group_id IS NULL
+            SELECT action_id
+            FROM dj_privileged_designation
+            WHERE designation_id = (
+                SELECT designation_id FROM dj_employee WHERE employee_id = ? LIMIT 1
+            )
+            UNION
+            SELECT action_id
+            FROM dj_privileged_employees
+            WHERE employee_id = ?
+         ) grants ON 1 = 1
          LEFT JOIN dj_privileged_action pa ON pa.id = grants.action_id
          WHERE e.employee_id = ?
          ORDER BY pa.id`,
-        [employeeId, employeeId]
+        [employeeId, employeeId, employeeId, employeeId]
     );
     return rows;
 }
@@ -379,6 +516,8 @@ module.exports = {
     findActionByCode,
     listGroupsForGrant,
     findGroupForGrant,
+    listDesignationsForGrant,
+    findDesignationForGrant,
     findEmployeeForGrant,
     createAction,
     deleteActionAndGroupGrants,
@@ -394,5 +533,10 @@ module.exports = {
     createUserGrant,
     findUserGrant,
     deleteUserGrant,
+    countAssignedDesignations,
+    listAssignedDesignations,
+    createDesignationGrant,
+    findDesignationGrant,
+    deleteDesignationGrant,
     listAccessForEmployee,
 };

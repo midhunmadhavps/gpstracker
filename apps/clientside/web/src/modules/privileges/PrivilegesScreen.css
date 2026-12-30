@@ -30,13 +30,13 @@
 	z-index: 1;
 	display: grid;
 	place-items: center;
-	width: 240px;
+	width: 280px;
 	height: 54px;
 	padding: 0 18px;
 	border: 0;
 	background: transparent;
 	color: #8b97a8;
-	font-size: 15px;
+	font-size: 14px;
 	font-weight: 600;
 }
 
@@ -77,6 +77,11 @@
 	left: 50%;
 	width: 300px;
 	transform: translateX(-50%);
+}
+
+.privileges-tab-shape.end {
+	right: 0;
+	width: 270px;
 }
 
 .privileges-tab:focus-visible {
@@ -315,6 +320,25 @@
 	padding: 8px 12px;
 }
 
+.privileges-designation-select {
+	min-height: 220px;
+}
+
+.privileges-designation-select optgroup {
+	color: #1d4ed8;
+	font-weight: 700;
+}
+
+.privileges-designation-select option {
+	color: #0f172a;
+	font-weight: 400;
+	padding: 4px 8px;
+}
+
+.privileges-designation-select option:disabled {
+	color: #94a3b8;
+}
+
 .privileges-form input:focus-visible,
 .privileges-form select:focus-visible {
 	border-color: #1d4ed8;
@@ -336,7 +360,7 @@
 	}
 
 	.privileges-tab {
-		width: 50%;
-		font-size: 13px;
+		width: 33.33%;
+		font-size: 12px;
 	}
 }

@@ -25,13 +25,17 @@ router.use(requireScreen('privileges'));
 router.get('/', privilegeController.listPrivilegeActions);
 router.get('/groups', privilegeController.listGroupsForGrant);
 router.get('/:actionId/groups', privilegeController.listAssignedGroups);
+router.get('/:actionId/designations', privilegeController.listAssignedDesignations);
 router.get('/:actionId/employees', privilegeController.listCustomEmployees);
+router.get('/:actionId/assign-designations', privilegeController.listDesignationsForGrant);
 router.get('/:actionId/assign-employees', privilegeController.listEmployeesForGrant);
 router.get('/:actionId', privilegeController.getPrivilegeActionDetail);
 router.post('/', privilegeController.createPrivilegeAction);
 router.post('/:actionId/assign', privilegeController.assignPrivilegeToGroups);
+router.post('/:actionId/designation-assign', privilegeController.assignPrivilegeToDesignations);
 router.post('/:actionId/custom-assign', privilegeController.assignPrivilegeToEmployees);
 router.delete('/:actionId/groups/:groupId', privilegeController.deletePrivilegeGroupGrant);
+router.delete('/:actionId/designations/:designationId', privilegeController.deletePrivilegeDesignationGrant);
 router.delete('/:actionId/employees/:employeeId', privilegeController.deletePrivilegeEmployeeGrant);
 router.delete('/:actionId', privilegeController.deletePrivilegeAction);
 
