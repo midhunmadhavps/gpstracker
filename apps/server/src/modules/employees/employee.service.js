@@ -28,16 +28,9 @@ function toPublicEmployee(row) {
         designationName: row.designation_name || '',
         designationCode: row.designation_code || '',
         categoryName: row.department_name || '',
-        canAssignClients: isFieldDesignation(row.designation_code),
         isSuperAdmin: Boolean(row.is_super_admin),
         isActive: Boolean(row.is_active),
     };
-}
-
-const FIELD_DESIGNATION_CODES = new Set(['SD', 'HRE', 'SE', 'ACC', 'SPE']);
-
-function isFieldDesignation(designationCode) {
-    return FIELD_DESIGNATION_CODES.has(String(designationCode || ''));
 }
 
 function nextEmployeeCode(latestCode) {
@@ -91,9 +84,7 @@ async function getEmployee(employeeId) {
     }
 
     const publicEmployee = toPublicEmployee(employee);
-    const assignedClients = publicEmployee.canAssignClients
-        ? (await employeeModel.listAssignedClients(employeeId)).map(toPublicAssignedClient)
-        : [];
+    const assignedClients = (await employeeModel.listAssignedClients(employeeId)).map(toPublicAssignedClient);
 
     return {
         employee: publicEmployee,
@@ -103,33 +94,27 @@ async function getEmployee(employeeId) {
 
 function toPublicAssignableClient(row, employeeId) {
     const assignedEmployeeId = row.employee_id ? Number(row.employee_id) : null;
-    const assignedDesignationCode = row.assigned_designation_code || '';
     const assignedToCurrent = assignedEmployeeId === Number(employeeId);
-    const assignedToFieldEmployee = Boolean(assignedEmployeeId) && isFieldDesignation(assignedDesignationCode);
 
     return {
         clientId: Number(row.client_id),
         clientName: row.client_name || '',
         assignedEmployeeId,
         assignedEmployeeName: row.assigned_employee_name || '',
-        assignedDesignationCode,
-        canAssign: !assignedToCurrent && !assignedToFieldEmployee,
+        canAssign: !assignedToCurrent && !assignedEmployeeId,
     };
 }
 
-async function requireEmployeeRole(employeeId) {
+async function requireEmployee(employeeId) {
     const employee = await employeeModel.findById(employeeId);
     if (!employee) {
         throw httpError('Employee not found.', 404);
-    }
-    if (!isFieldDesignation(employee.designation_code)) {
-        throw httpError('Clients can only be assigned to a field designation.', 400);
     }
     return employee;
 }
 
 async function listAssignableClients(employeeId, { page = 1, pageSize = 5 } = {}) {
-    await requireEmployeeRole(employeeId);
+    await requireEmployee(employeeId);
 
     const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
     const total = await employeeModel.countClientsForAssignment();
@@ -150,7 +135,7 @@ async function listAssignableClients(employeeId, { page = 1, pageSize = 5 } = {}
 }
 
 async function assignClient(employeeId, clientId) {
-    await requireEmployeeRole(employeeId);
+    await requireEmployee(employeeId);
 
     const client = await employeeModel.findClientAssignment(clientId);
     if (!client) {
@@ -161,7 +146,7 @@ async function assignClient(employeeId, clientId) {
     if (assignedEmployeeId === Number(employeeId)) {
         throw httpError('This client is already assigned to this employee.', 400);
     }
-    if (assignedEmployeeId && isFieldDesignation(client.assigned_designation_code)) {
+    if (assignedEmployeeId) {
         throw httpError('This client is already assigned to an employee.', 400);
     }
 
@@ -170,7 +155,7 @@ async function assignClient(employeeId, clientId) {
 }
 
 async function unassignClient(employeeId, clientId) {
-    await requireEmployeeRole(employeeId);
+    await requireEmployee(employeeId);
 
     const client = await employeeModel.findClientAssignment(clientId);
     if (!client) {

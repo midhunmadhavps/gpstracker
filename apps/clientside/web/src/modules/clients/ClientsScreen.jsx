@@ -35,7 +35,7 @@ export default function ClientsScreen({ employee }) {
 	const canAddClient = hasPrivilege(employee, 'client_add_privilage');
 	const canEditClient = hasPrivilege(employee, 'client_edit_privilage');
 	const canBulkUploadClients = hasPrivilege(employee, 'bulk_upload_privilege');
-	const isSalesExecutive = employee?.designationCode === 'SE';
+	const showAssignedClients = hasPrivilege(employee, 'show_assigned_clients') && !employee?.isSuperAdmin;
 	const [clients, setClients] = useState([]);
 	const [query, setQuery] = useState('');
 	const [page, setPage] = useState(1);
@@ -376,9 +376,9 @@ export default function ClientsScreen({ employee }) {
 		<section className="clients-screen">
 			<div className="clients-header">
 				<div>
-					<h2>{isSalesExecutive ? 'Assigned clients' : 'All clients'}</h2>
+					<h2>{showAssignedClients ? 'Assigned clients' : 'All clients'}</h2>
 					<p>
-						{isSalesExecutive
+						{showAssignedClients
 							? `${total} client${total === 1 ? '' : 's'} assigned to you.`
 							: `${total} client${total === 1 ? '' : 's'} in the directory.`}
 					</p>

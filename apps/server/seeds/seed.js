@@ -35,6 +35,8 @@ const privilegeActions = [
     ['department_designation_view_privilege', 'Department & Designation', 'department_designation'],
     ['department_designation_add_privilege', 'Department & Designation Add', null],
     ['department_designation_edit_privilege', 'Department & Designation Edit', null],
+    ['assign_client', 'Assign a client to employee', null],
+    ['show_assigned_clients', 'Show Assigned Clients', null],
 ];
 
 const departmentPrivilegeGrants = [
@@ -66,6 +68,7 @@ const designationPrivilegeGrants = [
     'department_designation_view_privilege',
     'department_designation_add_privilege',
     'department_designation_edit_privilege',
+    'assign_client',
 ];
 
 async function ensureAdminCatalog() {
@@ -157,6 +160,17 @@ async function seedPrivileges() {
          INNER JOIN dj_designation d ON d.designation_code = 'SE'
          INNER JOIN dj_department dept ON dept.id = d.department_id
          WHERE pa.action_code = 'client_privilege'
+           AND dept.department_code = 'SALES'
+         ON DUPLICATE KEY UPDATE designation = VALUES(designation)`
+    );
+
+    await pool.execute(
+        `INSERT INTO dj_privileged_designation (action_id, designation_id, designation)
+         SELECT pa.id, d.id, d.designation_name
+         FROM dj_privileged_action pa
+         INNER JOIN dj_designation d ON d.designation_code = 'SE'
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         WHERE pa.action_code = 'show_assigned_clients'
            AND dept.department_code = 'SALES'
          ON DUPLICATE KEY UPDATE designation = VALUES(designation)`
     );

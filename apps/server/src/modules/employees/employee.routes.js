@@ -35,9 +35,9 @@ router.get(
     employeeController.getNextEmployeeCode
 );
 router.post('/', requireSessionAction('add_employee_privilege'), uploadEmployeePhoto, employeeController.createEmployee);
-router.get('/:employeeId/clients', employeeController.listAssignableClients);
-router.post('/:employeeId/clients/:clientId', employeeController.assignClient);
-router.delete('/:employeeId/clients/:clientId', employeeController.unassignClient);
+router.get('/:employeeId/clients', requireSessionAction('assign_client'), employeeController.listAssignableClients);
+router.post('/:employeeId/clients/:clientId', requireSessionAction('assign_client'), employeeController.assignClient);
+router.delete('/:employeeId/clients/:clientId', requireSessionAction('assign_client'), employeeController.unassignClient);
 router.get('/:employeeId', employeeController.getEmployee);
 router.patch('/:employeeId', requireSessionAction('edit_employee_privilege'), uploadEmployeePhoto, employeeController.updateEmployee);
 

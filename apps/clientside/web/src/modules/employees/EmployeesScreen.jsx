@@ -127,6 +127,7 @@ export default function EmployeesScreen({ employee }) {
 	const { showSuccess, showError, showConfirm } = usePopup();
 	const canAddEmployee = hasPrivilege(employee, 'add_employee_privilege');
 	const canEditEmployee = hasPrivilege(employee, 'edit_employee_privilege');
+	const canAssignClient = hasPrivilege(employee, 'assign_client');
 	const [employees, setEmployees] = useState([]);
 	const [departments, setDepartments] = useState([]);
 	const [designations, setDesignations] = useState([]);
@@ -305,7 +306,7 @@ export default function EmployeesScreen({ employee }) {
 	}
 
 	function openAssignForm() {
-		if (!viewEmployee || !viewEmployee.canAssignClients) {
+		if (!viewEmployee || !canAssignClient) {
 			return;
 		}
 
@@ -480,9 +481,6 @@ export default function EmployeesScreen({ employee }) {
 					setViewEmployee(details.employee);
 					setAssignedClients(details.assignedClients || []);
 					setAssignedPage(1);
-					if (!details.employee?.canAssignClients) {
-						setDetailsTab('details');
-					}
 				}
 				setShowForm(false);
 				setEditingEmployeeId(null);
@@ -866,21 +864,19 @@ export default function EmployeesScreen({ employee }) {
 						{detailsTab === 'details' ? <EmployeeTabShape variant="start" /> : null}
 						<span>Details</span>
 					</button>
-					{viewEmployee.canAssignClients ? (
-						<button
-							aria-selected={detailsTab === 'assigned'}
-							className={detailsTab === 'assigned' ? 'employees-tab active' : 'employees-tab'}
-							role="tab"
-							type="button"
-							onClick={() => setDetailsTab('assigned')}
-						>
-							{detailsTab === 'assigned' ? <EmployeeTabShape variant="middle" /> : null}
-							<span>Assigned Clients</span>
-						</button>
-					) : null}
+					<button
+						aria-selected={detailsTab === 'assigned'}
+						className={detailsTab === 'assigned' ? 'employees-tab active' : 'employees-tab'}
+						role="tab"
+						type="button"
+						onClick={() => setDetailsTab('assigned')}
+					>
+						{detailsTab === 'assigned' ? <EmployeeTabShape variant="middle" /> : null}
+						<span>Assigned Clients</span>
+					</button>
 				</div>
 
-				{detailsTab === 'details' || !viewEmployee.canAssignClients ? (
+				{detailsTab === 'details' ? (
 				<>
 				{canEditEmployee ? (
 					<div className="employees-detail-actions">
@@ -913,7 +909,7 @@ export default function EmployeesScreen({ employee }) {
 				</>
 				) : null}
 
-				{viewEmployee.canAssignClients && detailsTab === 'assigned' ? (
+				{detailsTab === 'assigned' ? (
 					<div className="employees-assigned">
 						<div className="employees-assigned-head">
 							<div>
@@ -924,9 +920,11 @@ export default function EmployeesScreen({ employee }) {
 										: `${assignedClients.length} client${assignedClients.length === 1 ? '' : 's'} assigned to this employee.`}
 								</p>
 							</div>
-							<button className="employees-add-button" type="button" onClick={openAssignForm}>
-								Assign client
-							</button>
+							{canAssignClient ? (
+								<button className="employees-add-button" type="button" onClick={openAssignForm}>
+									Assign client
+								</button>
+							) : null}
 						</div>
 
 						{!isLoadingDetails && assignedClients.length === 0 ? (
@@ -945,7 +943,7 @@ export default function EmployeesScreen({ employee }) {
 											<th>Company</th>
 											<th>Address</th>
 											<th>Active</th>
-											<th>Unassign</th>
+											{canAssignClient ? <th>Unassign</th> : null}
 										</tr>
 									</thead>
 									<tbody>
@@ -962,16 +960,18 @@ export default function EmployeesScreen({ employee }) {
 														{client.isActive ? 'Enable' : 'Disable'}
 													</span>
 												</td>
-												<td>
-													<button
-														className="employees-unassign-button"
-														disabled={isSaving}
-														type="button"
-														onClick={() => handleUnassignClient(client)}
-													>
-														Unassign
-													</button>
-												</td>
+												{canAssignClient ? (
+													<td>
+														<button
+															className="employees-unassign-button"
+															disabled={isSaving}
+															type="button"
+															onClick={() => handleUnassignClient(client)}
+														>
+															Unassign
+														</button>
+													</td>
+												) : null}
 											</tr>
 										))}
 									</tbody>

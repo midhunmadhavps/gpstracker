@@ -71,25 +71,16 @@ function formatActivityTime(value) {
     return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-function canViewAllClients(employee) {
-    return Boolean(employee?.isSuperAdmin)
-        || ['ITM', 'HRM', 'SM', 'FM', 'SPM'].includes(employee?.designationCode);
-}
+function shouldShowAssignedClientsOnly(employee) {
+    if (employee?.isSuperAdmin) {
+        return false;
+    }
 
-function isSalesExecutive(employee) {
-    return employee?.designationCode === 'SE';
+    return (employee?.actionCodes || []).includes('show_assigned_clients');
 }
 
 function getAssignedEmployeeId(employee) {
-    if (canViewAllClients(employee)) {
-        return null;
-    }
-
-    return employee?.employeeId || null;
-}
-
-function getAdminAssignedEmployeeId(employee) {
-    return isSalesExecutive(employee) ? employee.employeeId : null;
+    return shouldShowAssignedClientsOnly(employee) ? employee?.employeeId || null : null;
 }
 
 async function getDashboard(employee) {
@@ -129,7 +120,7 @@ async function listClients(query, employee) {
 
 async function listAdminClients({ page = 1, pageSize = 5, search = '', employee = null } = {}) {
     const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
-    const employeeId = getAdminAssignedEmployeeId(employee);
+    const employeeId = getAssignedEmployeeId(employee);
     const total = await clientModel.countAdminClients(search, employeeId);
     const totalPages = Math.max(1, Math.ceil(total / safePageSize));
     const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
@@ -150,7 +141,7 @@ async function listAdminClients({ page = 1, pageSize = 5, search = '', employee 
 }
 
 async function getAdminClient(clientId, employee = null) {
-    const client = await clientModel.findClientById(clientId, getAdminAssignedEmployeeId(employee));
+    const client = await clientModel.findClientById(clientId, getAssignedEmployeeId(employee));
     if (!client) {
         throw httpError('Client not found.', 404);
     }
