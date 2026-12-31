@@ -20,9 +20,9 @@ const PAGE_SIZE = 5;
 function EmployeeTabShape({ variant }) {
 	if (variant === 'start') {
 		return (
-			<svg className="employees-tab-shape start" viewBox="0 0 250 56" aria-hidden="true">
+			<svg className="employees-tab-shape start" viewBox="0 0 280 56" aria-hidden="true">
 				<path
-					d="M0 0H188C204 0 208 7 208 16C208 30 213 41 226 49C234 54 242 56 250 56H0V0Z"
+					d="M0 0H214C232 0 236 7 236 16C236 30 242 41 256 49C265 54 273 56 280 56H0V0Z"
 					fill="#ffffff"
 				/>
 			</svg>
@@ -30,9 +30,9 @@ function EmployeeTabShape({ variant }) {
 	}
 
 	return (
-		<svg className="employees-tab-shape middle" viewBox="0 0 280 56" aria-hidden="true">
+		<svg className="employees-tab-shape middle" viewBox="0 0 300 56" aria-hidden="true">
 			<path
-				d="M70 0H210C226 0 230 7 230 16C230 30 235 41 248 49C256 54 264 56 272 56H8C16 56 24 54 32 49C45 41 50 30 50 16C50 7 54 0 70 0Z"
+				d="M74 0H226C242 0 246 7 246 16C246 30 252 41 266 49C274 54 282 56 292 56H8C18 56 26 54 34 49C48 41 54 30 54 16C54 7 58 0 74 0Z"
 				fill="#ffffff"
 			/>
 		</svg>
@@ -123,7 +123,7 @@ function EyeIcon({ hidden }) {
 	);
 }
 
-export default function EmployeesScreen({ employee }) {
+export default function EmployeesScreen({ employee, onDetailChange }) {
 	const { showSuccess, showError, showConfirm } = usePopup();
 	const canAddEmployee = hasPrivilege(employee, 'add_employee_privilege');
 	const canEditEmployee = hasPrivilege(employee, 'edit_employee_privilege');
@@ -156,6 +156,11 @@ export default function EmployeesScreen({ employee }) {
 	const [isAssignLoading, setIsAssignLoading] = useState(false);
 	const [detailsTab, setDetailsTab] = useState('details');
 	const generatedPassword = buildEmployeePassword(form.name, form.dob);
+
+	useEffect(() => {
+		onDetailChange?.(viewEmployee?.name || '');
+		return () => onDetailChange?.('');
+	}, [viewEmployee, onDetailChange]);
 
 	async function loadEmployees(nextPage = page, nextQuery = query) {
 		const data = await getEmployees({
@@ -448,8 +453,13 @@ export default function EmployeesScreen({ employee }) {
 			return;
 		}
 
-		if (!form.name.trim() || !form.dob || !form.email.trim() || !form.departmentId || !form.designationId || !form.gender || !form.dateOfJoining || !form.employmentType) {
-			showError('Enter name, date of birth, mail ID, gender, date of joining, employment type, department, and designation to continue.');
+		if (!form.name.trim() || !form.dob || !form.email.trim() || !form.departmentId || !form.designationId) {
+			showError('Enter name, date of birth, mail ID, department, and designation to continue.');
+			return;
+		}
+
+		if (formMode === 'add' && (!form.gender || !form.dateOfJoining || !form.employmentType)) {
+			showError('Enter gender, date of joining, and employment type to continue.');
 			return;
 		}
 
@@ -563,13 +573,15 @@ export default function EmployeesScreen({ employee }) {
 				</div>
 
 				<form className="employees-form" onSubmit={handleSubmit}>
-					<label>
-						Employee ID
-						<input
-							readOnly
-							value={form.employeeCode}
-						/>
-					</label>
+					{formMode === 'add' ? (
+						<label>
+							Employee ID
+							<input
+								readOnly
+								value={form.employeeCode}
+							/>
+						</label>
+					) : null}
 					<label>
 						Photo
 						<input
@@ -825,30 +837,55 @@ export default function EmployeesScreen({ employee }) {
 	) : null;
 
 	if (viewEmployee) {
-		const details = [
+		const personalDetails = [
 			{ label: 'Employee ID', value: displayValue(viewEmployee.employeeCode || viewEmployee.idNumber) },
 			{ label: 'Date of birth', value: formatDob(viewEmployee.dob) },
-			{ label: 'Mail ID', value: displayValue(viewEmployee.email) },
-			{ label: 'Number', value: displayValue(viewEmployee.phone) },
 			{ label: 'Address', value: displayValue(viewEmployee.address) },
+			{ label: 'Category', value: displayValue(viewEmployee.designationName || viewEmployee.departmentName) },
+			{ label: 'Department', value: displayValue(viewEmployee.departmentName) },
+			{ label: 'Designation', value: displayValue(viewEmployee.designationName) },
 			{ label: 'Gender', value: displayValue(viewEmployee.gender) },
 			{ label: 'Date of joining', value: formatDob(viewEmployee.dateOfJoining) },
 			{ label: 'Employment type', value: displayValue(viewEmployee.employmentType) },
-			{ label: 'Department', value: displayValue(viewEmployee.departmentName) },
-			{ label: 'Designation', value: displayValue(viewEmployee.designationName) },
+		];
+		const contactDetails = [
+			{ label: 'Mail ID', value: displayValue(viewEmployee.email) },
+			{ label: 'Number', value: displayValue(viewEmployee.phone) },
 		];
 
 		return (
-			<section className="employees-screen">
-				<div className="employees-header">
-					<div>
-						<h2>{viewEmployee.name || 'Employee'}</h2>
-						<p>{viewEmployee.isActive ? 'Active employee' : 'Disabled employee'}</p>
+			<section className="employees-screen employees-details-screen">
+				<div className="employees-profile-card">
+					<div className="employees-profile-main">
+						<div className="employees-profile-photo">
+							{viewEmployee.photo ? (
+								<img alt={`${viewEmployee.name || 'Employee'} photograph`} src={photoUrl(viewEmployee.photo)} />
+							) : (
+								<span>{(viewEmployee.name || 'E').trim().charAt(0).toUpperCase()}</span>
+							)}
+						</div>
+						<div>
+							<div className="employees-profile-name">
+								<h2>{viewEmployee.name || 'Employee'}</h2>
+								<span>{displayValue(viewEmployee.designationName)}</span>
+							</div>
+							<div className="employees-profile-meta">
+								<span className={viewEmployee.isActive ? 'employees-status enable' : 'employees-status disable'}>
+									{viewEmployee.isActive ? 'Enable' : 'Disable'}
+								</span>
+								<span>{displayValue(viewEmployee.employeeCode || viewEmployee.idNumber)}</span>
+							</div>
+						</div>
 					</div>
-					<div className="employees-header-actions">
-						<button className="employees-cancel-button" type="button" onClick={closeEmployeeDetails}>
+					<div className="employees-profile-actions">
+						<button className="employees-back-button" type="button" onClick={closeEmployeeDetails}>
 							Back
 						</button>
+						{canEditEmployee && detailsTab === 'details' ? (
+							<button className="employees-add-button" type="button" onClick={() => openEditForm(viewEmployee)}>
+								Edit
+							</button>
+						) : null}
 					</div>
 				</div>
 
@@ -877,40 +914,34 @@ export default function EmployeesScreen({ employee }) {
 				</div>
 
 				{detailsTab === 'details' ? (
-				<>
-				{canEditEmployee ? (
-					<div className="employees-detail-actions">
-						<button className="employees-add-button" type="button" onClick={() => openEditForm(viewEmployee)}>
-							Edit
-						</button>
+					<div className="employees-info-grid">
+						<section className="employees-info-card">
+							<h3>Personal Information</h3>
+							<dl>
+								{personalDetails.map((item) => (
+									<div key={item.label}>
+										<dt>{item.label}</dt>
+										<dd>{item.value}</dd>
+									</div>
+								))}
+							</dl>
+						</section>
+						<section className="employees-info-card">
+							<h3>Contact</h3>
+							<dl>
+								{contactDetails.map((item) => (
+									<div key={item.label}>
+										<dt>{item.label}</dt>
+										<dd>{item.value}</dd>
+									</div>
+								))}
+							</dl>
+						</section>
 					</div>
-				) : null}
-				{viewEmployee.photo ? (
-					<div className="employees-photo-preview employees-details-photo">
-						<img alt={`${viewEmployee.name || 'Employee'} photograph`} src={photoUrl(viewEmployee.photo)} />
-					</div>
-				) : null}
-				<dl className="employees-details">
-					{details.map((item) => (
-						<div key={item.label}>
-							<dt>{item.label}</dt>
-							<dd>{item.value}</dd>
-						</div>
-					))}
-					<div>
-						<dt>Active</dt>
-						<dd>
-							<span className={viewEmployee.isActive ? 'employees-status enable' : 'employees-status disable'}>
-								{viewEmployee.isActive ? 'Enable' : 'Disable'}
-							</span>
-						</dd>
-					</div>
-				</dl>
-				</>
 				) : null}
 
 				{detailsTab === 'assigned' ? (
-					<div className="employees-assigned">
+					<div className="employees-assigned employees-info-card">
 						<div className="employees-assigned-head">
 							<div>
 								<h3>Assigned clients</h3>

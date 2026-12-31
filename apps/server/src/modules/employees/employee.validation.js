@@ -59,7 +59,7 @@ function readEmployeeFields(body = {}) {
     };
 }
 
-function validateCommonEmployeeFields(fields) {
+function validateCommonEmployeeFields(fields, { requireProfileFields = true } = {}) {
     const errors = [];
 
     if (!fields.name) {
@@ -87,19 +87,25 @@ function validateCommonEmployeeFields(fields) {
     }
 
     if (!fields.gender) {
-        errors.push('Gender is required.');
+        if (requireProfileFields) {
+            errors.push('Gender is required.');
+        }
     } else if (!GENDERS.has(fields.gender)) {
         errors.push('Gender must be Male, Female, or Other.');
     }
 
     if (!fields.dateOfJoining) {
-        errors.push('Date of joining is required.');
+        if (requireProfileFields) {
+            errors.push('Date of joining is required.');
+        }
     } else if (!isValidDate(fields.dateOfJoining)) {
         errors.push('Enter a valid date of joining.');
     }
 
     if (!fields.employmentType) {
-        errors.push('Employment type is required.');
+        if (requireProfileFields) {
+            errors.push('Employment type is required.');
+        }
     } else if (!EMPLOYMENT_TYPES.has(fields.employmentType)) {
         errors.push('Employment type must be Full-time, Part-time, or Contract.');
     }
@@ -133,7 +139,7 @@ function validateEmployeeUpdatePayload(body = {}) {
         : body.isActive === false || body.isActive === 'false'
             ? false
             : null;
-    const errors = validateCommonEmployeeFields(fields);
+    const errors = validateCommonEmployeeFields(fields, { requireProfileFields: false });
 
     if (isActive === null) {
         errors.push('Active status is required.');

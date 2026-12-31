@@ -2,7 +2,7 @@
 	display: grid;
 	grid-template-columns: 260px 1fr;
 	min-height: 100vh;
-	background: #f8fafc;
+	background: #f4f6fb;
 	color: #0f172a;
 }
 
@@ -43,14 +43,14 @@
 }
 
 .admin-brand,
-.admin-nav,
-.admin-signout {
+.admin-nav {
 	position: relative;
 	z-index: 1;
 }
 
 .admin-brand {
 	display: flex;
+	flex: 0 0 auto;
 	align-items: center;
 	gap: 12px;
 	padding: 0 8px;
@@ -91,9 +91,29 @@
 
 .admin-nav {
 	display: flex;
+	flex: 1 1 auto;
 	flex-direction: column;
 	gap: 6px;
+	min-height: 0;
 	margin-top: 40px;
+	padding-right: 4px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: rgb(255 255 255 / 45%) transparent;
+}
+
+.admin-nav::-webkit-scrollbar {
+	width: 6px;
+}
+
+.admin-nav::-webkit-scrollbar-thumb {
+	border-radius: 999px;
+	background: rgb(255 255 255 / 45%);
+}
+
+.admin-nav::-webkit-scrollbar-track {
+	background: transparent;
 }
 
 .admin-nav-item {
@@ -131,9 +151,8 @@
 	font-weight: 600;
 }
 
-.admin-signout {
-	margin-top: auto;
-	color: #b0c1f1;
+.admin-signout:hover {
+	background: #eff6ff;
 }
 
 .admin-signout:disabled {
@@ -153,13 +172,10 @@
 	padding: 24px 28px 8px;
 }
 
-.admin-kicker {
-	margin: 0;
-	color: #1d4ed8;
-	font-size: 12px;
-	font-weight: 700;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+.admin-breadcrumb {
+	margin: 0 0 4px;
+	color: #94a3b8;
+	font-size: 13px;
 }
 
 .admin-header h1,
@@ -169,20 +185,67 @@
 }
 
 .admin-header-actions,
+.admin-user-chip,
 .admin-user {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
 
+.admin-user-chip {
+	gap: 10px;
+}
+
+.admin-avatar {
+	position: relative;
+	display: grid;
+	width: 42px;
+	height: 42px;
+	place-items: center;
+	border-radius: 50%;
+	background: #1d4ed8;
+	color: #ffffff;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.admin-avatar-status {
+	position: absolute;
+	right: 1px;
+	bottom: 1px;
+	width: 10px;
+	height: 10px;
+	border: 2px solid #ffffff;
+	border-radius: 50%;
+	background: #22c55e;
+}
+
 .admin-user {
 	flex-direction: column;
-	align-items: flex-end;
+	align-items: flex-start;
 	gap: 2px;
 }
 
 .admin-user span {
 	color: #64748b;
+	font-size: 12px;
+}
+
+.admin-signout {
+	display: grid;
+	width: 42px;
+	height: 42px;
+	place-items: center;
+	padding: 0;
+	border: 1px solid #dbeafe;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #1d4ed8;
+}
+
+.admin-signout .admin-nav-icon {
+	width: 20px;
+	height: 20px;
 }
 
 .admin-content {
@@ -243,11 +306,9 @@
 	}
 
 	.admin-nav {
+		flex: none;
+		max-height: 280px;
 		margin-top: 20px;
-	}
-
-	.admin-signout {
-		margin-top: 12px;
 	}
 
 	.admin-header,

@@ -141,6 +141,7 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 	const screens = getPrivilegedScreens(currentEmployee).slice().sort((left, right) => sidebarRank(left) - sidebarRank(right));
 	const [activeKey, setActiveKey] = useState(screens[0]?.screenKey || '');
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [detailName, setDetailName] = useState('');
 
 	useEffect(() => {
 		setCurrentEmployee(employee);
@@ -174,6 +175,12 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 			setActiveKey(activeScreen.screenKey);
 		}
 	}, [activeScreen, activeKey]);
+
+	useEffect(() => {
+		if (activeScreen?.screenKey !== 'employees') {
+			setDetailName('');
+		}
+	}, [activeScreen]);
 
 	async function handleLogout() {
 		setIsSubmitting(true);
@@ -210,23 +217,38 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 						</button>
 					))}
 				</nav>
-				<button className="admin-nav-item admin-signout" type="button" disabled={isSubmitting} onClick={handleLogout}>
-					<SidebarIcon name="signout" />
-					{isSubmitting ? 'Signing out...' : 'Sign out'}
-				</button>
 			</aside>
 
 			<div className="admin-main">
 				<header className="admin-header">
 					<div>
+						{detailName ? (
+							<p className="admin-breadcrumb">
+								{activeScreen?.screenName || 'Employees'} / {detailName}
+							</p>
+						) : null}
 						<h1>{activeScreen?.screenName || 'No screens assigned'}</h1>
 					</div>
 					<div className="admin-header-actions">
-						<div className="admin-user">
-							<p className="admin-kicker">{currentEmployee?.departmentName || currentEmployee?.categoryName || 'Admin'}</p>
-							<strong>{currentEmployee?.name || 'User'}</strong>
-							<span>{currentEmployee?.email}</span>
+						<div className="admin-user-chip">
+							<div className="admin-avatar" aria-hidden="true">
+								{(currentEmployee?.name || 'U').trim().charAt(0).toUpperCase()}
+								<span className="admin-avatar-status" />
+							</div>
+							<div className="admin-user">
+								<strong>{currentEmployee?.name || 'User'}</strong>
+								<span>{currentEmployee?.designationName || currentEmployee?.departmentName || currentEmployee?.categoryName || 'Admin'}</span>
+							</div>
 						</div>
+						<button
+							aria-label={isSubmitting ? 'Signing out' : 'Sign out'}
+							className="admin-signout"
+							type="button"
+							disabled={isSubmitting}
+							onClick={handleLogout}
+						>
+							<SidebarIcon name="signout" />
+						</button>
 					</div>
 				</header>
 
@@ -243,7 +265,7 @@ export default function AdminShell({ employee, onLogout, onEmployeeChange }) {
 					) : activeScreen.screenKey === 'configurations' && hasScreen(currentEmployee, 'configurations') ? (
 						<ConfigurationsScreen />
 					) : activeScreen.screenKey === 'employees' && hasScreen(currentEmployee, 'employees') ? (
-						<EmployeesScreen employee={currentEmployee} />
+						<EmployeesScreen employee={currentEmployee} onDetailChange={setDetailName} />
 					) : (activeScreen.screenKey === 'department_designation' || activeScreen.screenKey === 'department_designation_view_privilege')
 						&& (hasScreen(currentEmployee, 'department_designation') || hasPrivilege(currentEmployee, 'department_designation_view_privilege')) ? (
 						<DepartmentDesignationScreen employee={currentEmployee} />
