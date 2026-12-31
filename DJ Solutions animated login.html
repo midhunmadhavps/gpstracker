@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DJ Solutions animated login</title>
+<meta name="claude:search" content="An animated admin sign-in page design for DJ Solutions, with a blue panel of floating circles beside an email and password form. The show-password and Sign in buttons are interactive; it is a demo and signs nobody in.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#0f172a;--mu:#64748b;--ln:#94a3b8;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1020;--fg:#e8ecf8;--mu:#9aa6c0;--ln:#475569;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0b1020;--fg:#e8ecf8;--mu:#9aa6c0;--ln:#475569;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-wrap:wrap;background:var(--bg);color:var(--fg);font:15px Inter,system-ui,sans-serif}
+.l,.r{flex:1 1 380px;min-height:100%}.l{position:relative;overflow:hidden;background:#1d4ed8;color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:space-between;gap:32px}
+.c{position:absolute;border-radius:50%;animation:float 9s ease-in-out infinite alternate}@keyframes float{to{transform:translate(34px,44px) scale(1.12)}}
+.l>:not(.c){position:relative}h1{font-size:clamp(30px,4vw,48px);line-height:1.15;margin:0 0 16px}
+.r{display:grid;place-items:center;padding:32px}form{width:100%;max-width:400px}
+.a{animation:up .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*.1s)}@keyframes up{from{opacity:0;transform:translateY(24px)}}
+label{display:block;font-weight:600;margin:18px 0 6px}
+.f{position:relative}input[type=email],input[type=password],input[type=text]{width:100%;height:50px;padding:0 14px;border:1px solid var(--ln);border-radius:10px;background:transparent;color:inherit;font:inherit;transition:.25s}
+input:focus{outline:0;border-color:#1d4ed8;box-shadow:0 0 0 4px #1d4ed833;transform:translateY(-2px)}
+#eye{position:absolute;right:8px;top:8px;height:34px;border:0;background:none;color:var(--mu);cursor:pointer}
+.row{display:flex;justify-content:space-between;margin:18px 0 24px;color:var(--mu)}.row a{color:#3b6ef0;font-weight:600;text-decoration:none}
+#go{width:100%;height:52px;border:0;border-radius:10px;background:#1d4ed8;color:#fff;font:600 16px inherit;cursor:pointer;transition:transform .2s,box-shadow .2s,background .3s}
+#go:hover{transform:translateY(-3px);box-shadow:0 10px 24px #1d4ed866}#go:active{transform:scale(.98)}
+#go.busy::after{content:"";display:inline-block;width:14px;height:14px;margin-left:10px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px}@keyframes spin{to{transform:rotate(1turn)}}
+#go.ok{background:#15803d}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<section class="l"><i class="c" style="width:320px;height:320px;background:#2563eb;top:-110px;right:-90px"></i><i class="c" style="width:260px;height:260px;background:#1e40af;bottom:-60px;left:-90px;animation-delay:-4s"></i><i class="c" style="width:90px;height:90px;background:#3b82f655;top:62%;right:14%;animation-duration:6s"></i>
+<b class="a" style="--i:0;font-size:22px">DJ SOLUTIONS</b><div class="a" style="--i:2"><h1>Manage your people,<br>all in one place.</h1><p>Clients, employees, HR, privileges and managers, organised in a single admin workspace.</p></div><small>© DJ SOLUTIONS</small></section>
+<main class="r"><form id="form">
+<div class="a" style="--i:1"><h1 style="font-size:30px;margin:0">Welcome back</h1><p style="color:var(--mu)">Sign in to your admin account</p></div>
+<div class="a" style="--i:2"><label for="e">Email</label><input id="e" type="email" placeholder="name@company.com"></div>
+<div class="a" style="--i:3"><label for="p">Password</label><div class="f"><input id="p" type="password" placeholder="Enter your password"><button type="button" id="eye">Show</button></div></div>
+<div class="a row" style="--i:4"><label style="margin:0;font-weight:400"><input type="checkbox"> Remember me</label><a href="#">Forgot password?</a></div>
+<div class="a" style="--i:5"><button id="go" type="button">Sign in</button></div></form></main>
+<script>
+const $=id=>document.getElementById(id);
+$('eye').onclick=()=>{const s=$('p').type==='password';$('p').type=s?'text':'password';$('eye').textContent=s?'Hide':'Show'};
+function run(){const g=$('go');if(g.className)return;g.className='busy';g.textContent='Signing in';setTimeout(()=>{g.className='ok';g.textContent='✓ Demo complete';setTimeout(()=>{g.className='';g.textContent='Sign in'},1600)},1400)}
+$('go').onclick=run;$('form').onsubmit=e=>{e.preventDefault();run()};
+</script></body></html>
