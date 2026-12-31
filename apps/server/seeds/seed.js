@@ -149,6 +149,17 @@ async function seedPrivileges() {
             [actionCode]
         );
     }
+
+    await pool.execute(
+        `INSERT INTO dj_privileged_designation (action_id, designation_id, designation)
+         SELECT pa.id, d.id, d.designation_name
+         FROM dj_privileged_action pa
+         INNER JOIN dj_designation d ON d.designation_code = 'SE'
+         INNER JOIN dj_department dept ON dept.id = d.department_id
+         WHERE pa.action_code = 'client_privilege'
+           AND dept.department_code = 'SALES'
+         ON DUPLICATE KEY UPDATE designation = VALUES(designation)`
+    );
 }
 
 async function seedDatabase() {

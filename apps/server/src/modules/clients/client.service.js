@@ -76,12 +76,20 @@ function canViewAllClients(employee) {
         || ['ITM', 'HRM', 'SM', 'FM', 'SPM'].includes(employee?.designationCode);
 }
 
+function isSalesExecutive(employee) {
+    return employee?.designationCode === 'SE';
+}
+
 function getAssignedEmployeeId(employee) {
     if (canViewAllClients(employee)) {
         return null;
     }
 
     return employee?.employeeId || null;
+}
+
+function getAdminAssignedEmployeeId(employee) {
+    return isSalesExecutive(employee) ? employee.employeeId : null;
 }
 
 async function getDashboard(employee) {
@@ -119,15 +127,17 @@ async function listClients(query, employee) {
     };
 }
 
-async function listAdminClients({ page = 1, pageSize = 5, search = '' } = {}) {
+async function listAdminClients({ page = 1, pageSize = 5, search = '', employee = null } = {}) {
     const safePageSize = Math.min(50, Math.max(1, Number(pageSize) || 5));
-    const total = await clientModel.countAdminClients(search);
+    const employeeId = getAdminAssignedEmployeeId(employee);
+    const total = await clientModel.countAdminClients(search, employeeId);
     const totalPages = Math.max(1, Math.ceil(total / safePageSize));
     const safePage = Math.min(Math.max(1, Number(page) || 1), totalPages);
     const rows = await clientModel.listAdminClients({
         search,
         limit: safePageSize,
         offset: (safePage - 1) * safePageSize,
+        employeeId,
     });
 
     return {
@@ -139,8 +149,8 @@ async function listAdminClients({ page = 1, pageSize = 5, search = '' } = {}) {
     };
 }
 
-async function getAdminClient(clientId) {
-    const client = await clientModel.findClientById(clientId);
+async function getAdminClient(clientId, employee = null) {
+    const client = await clientModel.findClientById(clientId, getAdminAssignedEmployeeId(employee));
     if (!client) {
         throw httpError('Client not found.', 404);
     }

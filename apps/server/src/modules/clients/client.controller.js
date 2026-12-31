@@ -35,6 +35,7 @@ async function listClients(req, res, next) {
                 page: req.query.page,
                 pageSize: req.query.pageSize,
                 search: validation.value.search,
+                employee: req.employee,
             });
             return res.status(200).json(data);
         }
@@ -58,7 +59,7 @@ async function getClient(req, res, next) {
         }
 
         const client = req.clientApp === 'web'
-            ? await clientService.getAdminClient(validation.value)
+            ? await clientService.getAdminClient(validation.value, req.employee)
             : await clientService.getClientById(validation.value, req.employee);
         return res.status(200).json({ client });
     } catch (error) {

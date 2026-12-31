@@ -277,25 +277,36 @@ async function findVisitById(visitId) {
     return rows[0] || null;
 }
 
-function adminClientSearch(search) {
-    if (!search) {
-        return { sql: '', params: [] };
+function adminClientSearch(search, employeeId = null) {
+    const clauses = [];
+    const params = [];
+
+    if (employeeId) {
+        clauses.push('employee_id = ?');
+        params.push(employeeId);
     }
 
-    const like = `%${search}%`;
-    return {
-        sql: `WHERE client_name LIKE ?
+    if (search) {
+        const like = `%${search}%`;
+        clauses.push(`(
+            client_name LIKE ?
             OR email LIKE ?
             OR phone LIKE ?
             OR company_name LIKE ?
             OR address LIKE ?
-            OR CAST(client_id AS CHAR) LIKE ?`,
-        params: [like, like, like, like, like, like],
+            OR CAST(client_id AS CHAR) LIKE ?
+        )`);
+        params.push(like, like, like, like, like, like);
+    }
+
+    return {
+        sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '',
+        params,
     };
 }
 
-async function countAdminClients(search = '') {
-    const filter = adminClientSearch(search);
+async function countAdminClients(search = '', employeeId = null) {
+    const filter = adminClientSearch(search, employeeId);
     const [rows] = await pool.execute(
         `SELECT COUNT(*) AS total FROM dj_clients ${filter.sql}`,
         filter.params
@@ -303,8 +314,8 @@ async function countAdminClients(search = '') {
     return Number(rows[0]?.total || 0);
 }
 
-async function listAdminClients({ search = '', limit = 5, offset = 0 } = {}) {
-    const filter = adminClientSearch(search);
+async function listAdminClients({ search = '', limit = 5, offset = 0, employeeId = null } = {}) {
+    const filter = adminClientSearch(search, employeeId);
     const safeLimit = Math.max(1, Number(limit) || 5);
     const safeOffset = Math.max(0, Number(offset) || 0);
     const [rows] = await pool.query(

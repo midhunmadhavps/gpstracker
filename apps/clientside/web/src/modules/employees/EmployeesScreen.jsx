@@ -20,9 +20,9 @@ const PAGE_SIZE = 5;
 function EmployeeTabShape({ variant }) {
 	if (variant === 'start') {
 		return (
-			<svg className="employees-tab-shape start" viewBox="0 0 210 56" aria-hidden="true">
+			<svg className="employees-tab-shape start" viewBox="0 0 250 56" aria-hidden="true">
 				<path
-					d="M0 0H148C164 0 168 7 168 16C168 30 173 41 186 49C194 54 202 56 210 56H0V0Z"
+					d="M0 0H188C204 0 208 7 208 16C208 30 213 41 226 49C234 54 242 56 250 56H0V0Z"
 					fill="#ffffff"
 				/>
 			</svg>
@@ -30,9 +30,9 @@ function EmployeeTabShape({ variant }) {
 	}
 
 	return (
-		<svg className="employees-tab-shape middle" viewBox="0 0 240 56" aria-hidden="true">
+		<svg className="employees-tab-shape middle" viewBox="0 0 280 56" aria-hidden="true">
 			<path
-				d="M70 0H170C186 0 190 7 190 16C190 30 195 41 208 49C216 54 224 56 232 56H8C16 56 24 54 32 49C45 41 50 30 50 16C50 7 54 0 70 0Z"
+				d="M70 0H210C226 0 230 7 230 16C230 30 235 41 248 49C256 54 264 56 272 56H8C16 56 24 54 32 49C45 41 50 30 50 16C50 7 54 0 70 0Z"
 				fill="#ffffff"
 			/>
 		</svg>
@@ -875,7 +875,7 @@ export default function EmployeesScreen({ employee }) {
 							onClick={() => setDetailsTab('assigned')}
 						>
 							{detailsTab === 'assigned' ? <EmployeeTabShape variant="middle" /> : null}
-							<span>Assigned</span>
+							<span>Assigned Clients</span>
 						</button>
 					) : null}
 				</div>

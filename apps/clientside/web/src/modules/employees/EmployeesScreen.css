@@ -183,7 +183,7 @@
 	z-index: 1;
 	display: grid;
 	place-items: center;
-	width: 168px;
+	width: 210px;
 	height: 54px;
 	padding: 0 18px;
 	border: 0;
@@ -223,12 +223,12 @@
 
 .employees-tab-shape.start {
 	left: 0;
-	width: 210px;
+	width: 250px;
 }
 
 .employees-tab-shape.middle {
 	left: 50%;
-	width: 240px;
+	width: 280px;
 	transform: translateX(-50%);
 }
 
